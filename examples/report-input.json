@@ -1,0 +1,23 @@
+{
+  "mode": "course",
+  "title": "恒温控制课程设计排版演示",
+  "cover_lines": ["课程设计演示材料", "以下数据仅用于验证排版"],
+  "abstract": "演示采用 STM32 和温度传感器组织恒温控制报告。控制段说明采样、比较和 PWM 更新的关系。样例记录用 40 ℃ 的设定值和 39.8 ℃ 的演示读数展示误差表写法。串口文字在本例中仅用于展示报告如何说明记录来源。",
+  "blocks": [
+    {"type": "chapter", "text": "第一章 系统方案"},
+    {"type": "section", "text": "1.1 模块选择"},
+    {"type": "subsection", "text": "1.1.1 现有器件"},
+    {"type": "subheading", "text": "输入与输出"},
+    {"type": "paragraph", "text": "温度传感器输入送至 STM32，程序根据读数更新 PWM。"},
+    {"type": "chapter", "text": "第二章 理论分析与计算"},
+    {"type": "paragraph", "text": "误差定义见式（2.1）。其中 e 为设定值与读数之差，单位为 ℃。"},
+    {"type": "equation", "number": "2.1", "omml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:r><m:t>e</m:t></m:r><m:r><m:t>=</m:t></m:r><m:sSub><m:e><m:r><m:t>T</m:t></m:r></m:e><m:sub><m:r><m:t>ref</m:t></m:r></m:sub></m:sSub><m:r><m:t>−</m:t></m:r><m:sSub><m:e><m:r><m:t>T</m:t></m:r></m:e><m:sub><m:r><m:t>meas</m:t></m:r></m:sub></m:sSub></m:oMath>"},
+    {"type": "chapter", "text": "第三章 电路与程序设计"},
+    {"type": "paragraph", "text": "采样程序向控制模块传递读数，控制模块再更新 PWM。"},
+    {"type": "chapter", "text": "第四章 测试方案与测试结果"},
+    {"type": "paragraph", "text": "表4.1 为人为指定的样例数值，不是硬件实测记录。"},
+    {"type": "table", "number": "4.1", "caption": "温度读数排版示例", "rows": [["设定值/℃", "读数/℃", "误差/℃"], ["40", "39.8", "0.2"]]},
+    {"type": "appendix", "text": "附录 样例说明"},
+    {"type": "paragraph", "text": "本文件只用于检查字体、题注、表格和可编辑公式。"}
+  ]
+}

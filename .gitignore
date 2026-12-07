@@ -1,0 +1,20 @@
+# 私下核对的培训材料和报告样稿
+*.ppt
+*.pptx
+*.pptm
+*.doc
+*.docx
+*.pdf
+*.zip
+~$*
+
+# 本地工作区与配置
+/assets/
+/work/
+/private/
+.env
+.env.*
+Thumbs.db
+.DS_Store
+__pycache__/
+*.pyc
