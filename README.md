@@ -1,49 +1,56 @@
 # Uni Coursework Master
 
-按大学课程讲义、任务书、评分表和真实素材写作或审查作业。每份交付物选择一个题型：工科课设和电赛、课程论文、实践日志、课程问答、编程和数模、翻转课堂汇报、单次实验和预习。先按课程要求拆给分点，再起草、调整口吻和模拟批改。模拟分数用于诊断，实际成绩以任课老师评分为准。
+根据讲义、任务书、评分表和真实素材，起草、修订或检查大学课程作业。每份交付物只读取对应题型的规则：**工科课设与电赛、课程论文、实践日志、课程问答、编程与数模、翻转课堂与答辩、单次实验与预习**。
 
-## 使用
+老师或赛事指定的模板和评分标准优先。没有实测、经历或文献依据时标明待补；模拟评分用于查漏，不代表实际成绩。
 
-在 Codex 可识别的技能目录中使用 `uni-coursework-master/`，让 `SKILL.md` 与 `references/` 同级。也可在聊天中提供 [SKILL.md](SKILL.md) 的路径。旧版 `engineering-report-writer` 的使用者改用 `$uni-coursework-master`；新技能已涵盖旧版的工科入口，通常只需启用新版。
+## 安装与调用
 
-其他支持 Agent Skills 的工具可使用整个文件夹。只支持聊天附件时，提供入口、本题适用的参考文件和课程材料，保留原相对路径，并说明以哪份材料为作业要求。先试用以下指令，也可用[对照评测](examples/evaluation.md)检查路由与证据边界：
+1. 下载仓库并解压，把完整目录命名为 `uni-coursework-master`。保留同级的 `SKILL.md`、`references/` 和 `scripts/`，不要只复制入口文件。
+2. 在 Codex 中跨项目使用，将目录放到用户的 `~/.agents/skills/`；只在一个项目用，则放到该项目的 `.agents/skills/`。安装后应能找到 `.agents/skills/uni-coursework-master/SKILL.md`。
+3. 在 Codex 输入框键入 `$`，选择 `uni-coursework-master` 并附上材料。如果列表没刷新，重启 Codex 再试。还可以直接提供 [SKILL.md](SKILL.md) 的文件路径，请 Codex 按其中流程处理。
 
-> 使用 `$uni-coursework-master`，按实验指导书先写预习报告。用已给参数预计算理论值，实测栏先留空，并给出上电前要核对的事项。
+旧版 `engineering-report-writer` 的工科功能已包含在新版中。其他支持 Agent Skills 的工具可使用完整目录；仅支持聊天附件时，提供入口、本题适用的参考文件和作业材料。文字起草不需要安装以下排版脚本的依赖。
 
-## 文件
+## 可以怎样用
 
-```text
-uni-coursework-master/
-├─ SKILL.md                      单交付物路由与六步流程
-├─ references/
-│  ├─ modes/                     按需读取的七个题型
-│  │  ├─ engineering-report.md         工科四章、摘要和竞赛模式
-│  │  ├─ course-paper.md               论点、文献与引注
-│  │  ├─ practice-log.md               真实行动与反思
-│  │  ├─ course-qa.md                   拆题、讲义依据与限字答题
-│  │  ├─ code-modeling.md               可复现计算、对照与局限
-│  │  ├─ presentation-and-flipped.md    逐页要点、讲稿、控时、答疑
-│  │  └─ lab-pre-report.md              理论预计算、操作与记录
-│  ├─ rubric-and-lecture.md       课件对齐、给分表和模拟批改
-│  ├─ student-tone-guide.md       七类语态、去套话与防幻觉
-│  ├─ review-checklist.md         共用自查；专用终检在各题型末尾
-│  ├─ formatting-spec.md         工科摘要、字体、图表、公式细则
-│  ├─ docx-rendering.md          Word 渲染、模板与分页验证
-│  └─ ppt-source-index.md         培训溯源，平时不加载
-├─ scripts/
-│  ├─ render_docx.py             Word 导出，支持约定格式 Markdown 和原 JSON
-│  ├─ docx_visuals.py            题注、三线表、网格表与模板子表排版
-│  ├─ draw_diagram.py            闭环、流程及架构框图的高清 PNG
-│  ├─ compose_photos.py          2–3 张照片拼版及 Word 图题清单
-│  ├─ template_series.py         同一封面下批量生成日志页
-│  └─ markdown_input.py          Markdown 和短公式转换
-├─ examples/                     评测、工科范段和渲染样例
-├─ agents/openai.yaml             Codex 显示与调用信息
-└─ .gitignore
+> `$uni-coursework-master` 根据任务书和实测记录检查课设报告。先写清各阶段已验证的指标，再列剩余验证；按评分表独立展开工程伦理和经济决策，封面存疑项随交付件单列。
+
+> `$uni-coursework-master` 按学校 Word 模板整理三篇实践日志。先核对展板原图中的数字和单位，再拼照片，正文注明“见图5-1左”；保留一张封面，每篇从新页起。缺少的现场细节标为待补。
+
+> `$uni-coursework-master` 按实验指导书先写预习报告。用给定参数算理论值，列出量程和接线检查，实测栏先留空。
+
+## 工科报告与实践日志
+
+- **工科课设与电赛**：按阶段和工况区分已验证成果与待验证项；评分表单列的高分项独立展开。常规元器件估价在 BOM 表下注明“国内电商公开参考价估算”，不把商品页、返利站或优惠券聚合站列入参考文献。控制类报告在实现章节配核心流程图。详见[工科模式](references/modes/engineering-report.md)。
+- **实践日志**：用亲历细节组织正文，辨清照片、展板和波形里的信息由谁提供，正文引用与拼版方位对应。学校固定表格内可插实拍拼图或规范子表；系列日志可在同一封面下分页写入。详见[实践日志模式](references/modes/practice-log.md)。
+
+## 生成 Word 和插图
+
+以下命令从仓库根目录运行。脚本使用 Python 3.10 或更高版本，按需要安装依赖。用自带示例生成一份课程版 Word：
+
+```sh
+python -m pip install "python-docx>=1.2,<2"
+python scripts/render_docx.py examples/report-input.md demo.docx --mode course
 ```
 
-课程或赛事明确指定的模板优先。适用内置版式时，可照 [Markdown 示例](examples/report-input.md)直接起草，按 [Word 导出说明](references/docx-rendering.md#从-markdown-生成-word)一条命令生成。生成后还需用实际提交环境核对分页、字体及竞赛匿名。原始培训 PPT 可在技能目录和公开仓库之外单独备份。
+[Markdown 示例](examples/report-input.md)使用脚本支持的约定格式；也可用 [JSON 输入](examples/report-input.json)组织图、表和公式。已有学校表格时，用 [模板注入](references/docx-rendering.md#向学校固定表格模板注入)填写指定单元格；多篇日志用 [系列模板输入](examples/practice-series.json) 配合 [合集步骤](references/docx-rendering.md#系列日志批量写入)。
 
-已有学校固定表格时，可用 [模板注入](references/docx-rendering.md#向学校固定表格模板注入) 把正文、嵌入式图片和可编辑表格填入指定单元格。自绘信号、流程或架构图使用 [绘图命令](references/docx-rendering.md#绘制真实插图)。
+| 任务 | 工具与用法 |
+| --- | --- |
+| 制作闭环、流程或架构图 | `draw_diagram.py` + Matplotlib，输出 300 DPI PNG。参见[命令与示例](references/docx-rendering.md#绘制真实插图)。 |
+| 将 2–3 张照片等高并排 | `compose_photos.py` + Pillow，输出 300 DPI PNG 和图题清单；通过 `photo_collage` 插入 Word，图题自动标明左右或从左到右。参见[拼版说明](references/docx-rendering.md#并排拼版与自动图题)。 |
 
-多张现场照可做[并排拼图](references/docx-rendering.md#并排拼版与自动图题)；多次实践可用[系列写入](references/docx-rendering.md#系列日志批量写入)一次生成同一封面的合集。
+脚本会应用题注、嵌入图片和三线表等排版设置。交稿前用 Word 或导出的 PDF 核对分页、图片可读性、空白字段及电赛匿名；脚本不能替代这些检查。
+
+## 文档与示例
+
+| 入口 | 内容 |
+| --- | --- |
+| [SKILL.md](SKILL.md) | 题型路由与写作、审查、导出流程 |
+| [题型模块](references/modes/) | 七种交付物的写法与专用终检 |
+| [评分与课件对齐](references/rubric-and-lecture.md) · [交稿清单](references/review-checklist.md) | 拆评分表、模拟批改、交付前核对 |
+| [排版规范](references/formatting-spec.md) · [Word 导出](references/docx-rendering.md) | 字体、图表与公式规则，脚本输入和模板用法 |
+| [对照评测](examples/evaluation.md) | 可复用的试题、验收点和模板检查 |
+
+仓库中的示例素材仅供试跑。原始培训 PPT、课程材料和报告样稿请单独保存。
