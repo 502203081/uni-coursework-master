@@ -41,10 +41,59 @@ python scripts/render_docx.py examples/report-input.json demo.docx
 | 顶层 | `mode`: `course` 或 `contest`；`title`: 标题；`blocks`: 正文块数组。`abstract` 为不换行的单段字符串；工科模式按四要素写。`course` 可不填；`contest` 必填且按非空白字符计数至多 300 字符。旧版四项数组仍可输入，会依序合为一段。`cover_lines` 仅课程模式可填。 |
 | `paragraph`、`chapter`、`section`、`subsection`、`subheading`、`appendix` | `text`: 单段纯文本；章节号写入标题。 |
 | `figure` | `number`、`caption`、`path`，可选 `width_mm`。图片用 JSON 同目录或其子目录中的 PNG／JPEG。 |
-| `table` | `number`、`caption`、`rows`。各行等列，第一行为表头，单元格统一用字符串以保留有效位数和缺测文本。脚本生成规则矩形表；合并单元格、复杂多级表头在 Word 或模板中完成。 |
+| `photo_collage` | `manifest` 指向输入目录内拼图脚本生成的 `.figure.json`，自动使用清单图号、尺寸及单行方向图题。 |
+| `table` | `number`、`caption`、`rows`。各行等列，第一行为表头，单元格用字符串。`style` 默认 `three_line`，可选 `grid`（细深灰框，表头 `#F2F2F2`）；`caption_bold` 默认 `true`，可按老师要求设 `false`。多级表头在 Word 或模板中完成。 |
 | `equation` | `number`、`omml`。传入一个已有、可独立解析的 `m:oMath`（含命名空间）；JSON 不直接接收 LaTeX 或公式截图。复杂式组先用可靠工具导出 OMML，再校对符号和折行。 |
 
-`number` 写作 `"3.1"` 或 `"1"`，全文统一编号方案。任一块可设 `"page_break_before": true`，让图、表及题注从下一页开始。脚本写入图表同页所需的段落设置，并用居中和右对齐制表位放置公式与编号。跨页受篇幅和渲染器影响；脚本只检查摘要字符数等输入约束，不判断正文 8 页、图表实际位置、身份泄露或证据是否充分。早期草稿中的待补项不会被自动删除。
+`number` 写作 `"3.1"`、`"5-1"` 或 `"1"`，统一编号方案。普通新稿可设 `"page_break_before": true`，让图表及题注从下一页开始；模板格内不使用该选项。脚本写入图表同页设置，并用制表位放置居中公式和右侧编号；它不判断实际页数、分页、身份泄露或证据是否充分，也不删除待补项。
+
+## 绘制真实插图
+
+按本题资料写 UTF-8 JSON；宽度和标注设计应适合最终插入尺寸。用 [绘图脚本](../scripts/draw_diagram.py) 生成实际图片：
+
+```sh
+python -m pip install "matplotlib>=3.8,<4"
+python scripts/draw_diagram.py examples/temperature-loop.json examples/temperature-loop.png
+python scripts/draw_diagram.py examples/experiment-flowchart.json experiment-flowchart.png
+python scripts/draw_diagram.py examples/system-architecture.json system-architecture.png
+```
+
+| `type` | 输入协议 |
+| --- | --- |
+| `closed_loop` | `setpoint`、`forward`（1–5 个矩形模块）、`feedback`；可选 `output`、`branch`、`branch_from`（默认 `feedback`，也可显式从 `output` 引出）。比较点标明正负端，反馈经过仪表回到比较点。[闭环样例](../examples/temperature-loop.json) |
+| `flowchart` | `nodes` 每项含 `id`、`label`、网格 `at:[列,行]`，`kind` 取 `start`、`end`、`process` 或 `decision`。`edges` 含 `from`、`to`，可给 `via` 正交折点；判断框须向不同方向引出标为 `Y`、`N` 的两条边。[流程样例](../examples/experiment-flowchart.json) |
+| `architecture` | 同样使用 `nodes`、`edges`，节点为矩形；可加 `groups`，每项含 `label`、`members` 节点 ID 列表；双向线用 `bidirectional:true`。[架构样例](../examples/system-architecture.json) |
+
+网格按左上角起算，行、列均为整数 0–6；较长的矩形标签可用 JSON `\n` 两行显示。脚本按字符覆盖探测黑体、微软雅黑、宋体、Noto 等字体；缺字则报错，可指定 `--font 字体文件`。输出为 300 DPI 白底黑线 PNG，使用 Agg 后端，不需要系统绘图或 TeX 程序。调整走线后目审标签、箭头、分支及交叉处，再把 PNG 用 `figure`（或 Markdown 图语法）嵌入。图片不含 Word 题注，题注由渲染器排在图下。
+
+## 并排拼版与自动图题
+
+先读原图提取证据，再选 2–3 张按从左到右排序。参考[拼图输入样例](../examples/photo-collage.json)，照片路径相对于配置文件：
+
+```sh
+python -m pip install "Pillow>=10,<14"
+python scripts/compose_photos.py photos.json photos-row.png
+```
+
+默认按 EXIF 转正后居中裁成等高面板，白底四周各 1.5 mm、面板间距 2 mm，输出 300 DPI 优化 PNG。`width_mm` 默认 125（50–155）；`panel_ratio` 是单面板宽高比，默认 1.35。可用 `focus:[x,y]` 在 0–1 内调整裁剪重心；波形时基、边缘型号等不可裁证据改用 `fit:"contain"`，面板仍等高，原图整体缩放，四周用白边补齐。低像素原图放大不会获得更多细节；嵌入后若证据不可读，应调整构图、增加细节图或保留更清楚的原图。
+
+输出同目录的 `photos-row.figure.json` 与 PNG 一起保留。Word JSON 用 `{"type":"photo_collage","manifest":"photos-row.figure.json"}` 嵌入；脚本生成五号宋体、常规字重的居中图下题，双图用“左：…；右：…”，三图用“从左到右：…”。图题过长会要求缩短，最终仍须用 Word 核对是否为一行。配图位置改变时同步修改正文的图号与位置。
+
+## 向学校固定表格模板注入
+
+1. 从学校模板另存 `.docx` 副本，在目标内格放一个独立占位段，如 `[日志正文]`，保留该段的正文样式。已有的表头、签名栏和周边文字继续留在模板。
+2. 用 [注入 JSON 样例](../examples/fault-comparison-template.json) 组织 `insertions`。每项有 `table`、`row`、`column`（正文顶层表和 `row.cells` 的零起始索引）、`marker`、`blocks`。合并单元格选其起始位置。只替换唯一匹配的占位段，块接收 `paragraph`、`figure`、`photo_collage`、`table`、`equation`。图片路径相对于注入 JSON。
+3. 运行 `python scripts/render_docx.py examples/fault-comparison-template.json practice-log.docx --template school-template.docx`。目标行若锁死高度，默认拒绝，避免字头或表被裁切；学校允许增高时，显式在对应项设置 `allow_row_growth:true`，将固定值改为最小值。模板空间窄时可用 `available_width_mm` 为估算结果给更保守的上限。
+4. 脚本按外层格优选宽度、合并网格及左右内边距估算可用宽度，子表取其 92% 并居中；宽度无法保住短词时会拒绝。三线表或网格表逐格留白：上下 90 dxa、左右 140 dxa，垂直居中，短分类和数值居中、长说明左对齐。实际 Word 渲染仍须核对外层表有无跳页或溢出。
+
+图题固定五号常规、单倍、图下居中（段前 4 磅、段后 6 磅）；表题固定五号、单倍、表上居中（段前 6 磅、段后 4 磅）。图片段绑定图题，表题绑定表格，行属性 `cantSplit`。不改写输入模板，也不覆盖已有输出。
+
+## 系列日志批量写入
+
+1. 模板副本保留已有封面和 **一张**可复制的正文顶层日志样表。把各篇不同的表头值写为 `{{实践地点}}`、`{{实践日期}}` 等，把正文留为独立 `[日志正文]` 段。样表尺寸、边框、合并和周围内容原样保留；有图片、书签、自动字段等不可安全重复的对象先清理样表副本，照片用插图块加入。
+2. 按[系列输入样例](../examples/practice-series.json)填 `series.prototype_table`（从 0 开始，只数正文顶层表）和有序 `series.entries`。每篇填 `fields`（每个标记有且仅有一个对应值）和 `insertions`，后者含 `row`、`column`、`marker`、`blocks`，不再写 `table`。`实践地点` 等字段推荐传数组；字符串中的顿号、逗号、分号、换行、连续空白和两个汉字间的单空格均视为分隔，统一用 `、`。多词名称含空格时用数组明确边界；不猜无分隔的粘连名称。
+3. 运行 `python scripts/render_docx.py practice-series.json practice-collection.docx --template school-template.docx`。第一篇使用原样表，随后逐篇复制样表并各从新页开始，封面只保留一次；模板已有显式分页时不额外加空页。仅当第一篇起页由模板明确控制时，才考虑关闭首篇分页（`break_before_first:false`）。
+4. 固定表格默认单次一页，先预算 **带图／表约 650–850 字、纯文字约 950–1100 字**。按实际栏宽、行距、图高、表头及签名区调整；图或表较高先从低端试版。脚本不截字、不自动缩字号，也不保证装满一页。最终用 Word 或 PDF 检查总页数、各篇起止、封面次数及有无空页；超页先删重复文字或减少图表。
 
 ## 在课程模板或已有 Word 中处理
 

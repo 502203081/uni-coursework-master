@@ -1,0 +1,19 @@
+{
+  "type": "flowchart",
+  "nodes": [
+    {"id": "start", "label": "开始", "at": [1, 0], "kind": "start"},
+    {"id": "read", "label": "读取温度", "at": [1, 1]},
+    {"id": "valid", "label": "读数有效", "at": [1, 2], "kind": "decision"},
+    {"id": "store", "label": "保存记录", "at": [1, 3]},
+    {"id": "check", "label": "检查接线", "at": [2, 2]},
+    {"id": "stop", "label": "结束", "at": [1, 4], "kind": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "read"},
+    {"from": "read", "to": "valid"},
+    {"from": "valid", "to": "store", "label": "Y"},
+    {"from": "valid", "to": "check", "label": "N"},
+    {"from": "check", "to": "read", "via": [[2, 1]]},
+    {"from": "store", "to": "stop"}
+  ]
+}

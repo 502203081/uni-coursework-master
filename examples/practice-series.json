@@ -1,0 +1,24 @@
+{
+  "series": {
+    "prototype_table": 0,
+    "entries": [
+      {
+        "fields": {"实践日期": "第 5 次", "实践地点": ["展示区 A", "实验区 B"]},
+        "insertions": [{
+          "row": 2, "column": 1, "marker": "[日志正文]",
+          "blocks": [
+            {"type": "paragraph", "text": "[待补充：展板上可核对的事实，见图5-1左。]"},
+            {"type": "photo_collage", "manifest": "photos-row.figure.json"}
+          ]
+        }]
+      },
+      {
+        "fields": {"实践日期": "第 6 次", "实践地点": "实验台 C，演示区 D"},
+        "insertions": [{
+          "row": 2, "column": 1, "marker": "[日志正文]",
+          "blocks": [{"type": "paragraph", "text": "[待补充：现场观察及与前次实践的真实联系。]"}]
+        }]
+      }
+    ]
+  }
+}

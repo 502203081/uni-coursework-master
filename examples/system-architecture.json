@@ -1,0 +1,17 @@
+{
+  "type": "architecture",
+  "nodes": [
+    {"id": "sensor", "label": "温度测量", "at": [0, 0]},
+    {"id": "ctrl", "label": "控制系统", "at": [1, 0]},
+    {"id": "valve", "label": "阀门执行器", "at": [2, 0]},
+    {"id": "operator", "label": "操作站", "at": [1, 1]}
+  ],
+  "groups": [
+    {"label": "现场控制子系统", "members": ["sensor", "ctrl", "valve"]}
+  ],
+  "edges": [
+    {"from": "sensor", "to": "ctrl"},
+    {"from": "ctrl", "to": "valve"},
+    {"from": "ctrl", "to": "operator", "bidirectional": true}
+  ]
+}

@@ -19,13 +19,21 @@ from docx.image.exceptions import (
     UnexpectedEndOfFileError,
     UnrecognizedImageError,
 )
-from docx.oxml import OxmlElement
+from docx.opc.exceptions import PackageNotFoundError
 from docx.oxml.ns import qn
-from docx.shared import Emu, Mm, Pt
+from docx.section import Section
+from docx.shared import Emu, Mm, Pt, Twips
 from lxml import etree
 
+from docx_visuals import (
+    add_table, caption as add_caption, cell_available, display_width, element, move_new_content,
+    template_paragraph, visual_paragraph,
+)
+from template_series import add_series
+
 MATH_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
-NUMBER = re.compile(r"[1-9][0-9]*(?:\.[1-9][0-9]*)?")
+NUMBER = re.compile(r"[1-9][0-9]*(?:[.-][1-9][0-9]*)?")
+ARROWS = re.compile(r"→|➔|➜|⇒|⟶|←|↔|<--?>|--?>|<--?")
 STYLES = {
     "正文": ("宋体", 12, 22, 0, False),
     "封面": ("宋体", 12, None, 0, False),
@@ -38,21 +46,20 @@ STYLES = {
     "插图": ("宋体", 10.5, None, 0, False),
     "题注": ("宋体", 10.5, None, 0, False),
     "表格": ("宋体", 10.5, None, 0, False),
+    "留白": ("宋体", 4, None, 0, False),
     "公式": ("宋体", 12, None, 0, False),
     "页码": ("宋体", 10.5, None, 0, False),
 }
 
 
-def element(name, **attributes):
-    node = OxmlElement(name)
-    for key, value in attributes.items():
-        node.set(qn(f"w:{key}"), str(value))
-    return node
-
-
 def add_styles(doc):
     for name, (font, size, spacing, gap, bold) in STYLES.items():
-        style = doc.styles.add_style(f"报告{name}", WD_STYLE_TYPE.PARAGRAPH)
+        style_name = f"报告{name}"
+        if style_name in doc.styles:
+            if doc.styles[style_name].type != WD_STYLE_TYPE.PARAGRAPH:
+                raise ValueError(f"模板已有同名非段落样式：{style_name}")
+            continue
+        style = doc.styles.add_style(style_name, WD_STYLE_TYPE.PARAGRAPH)
         style.base_style = doc.styles["Normal"]
         style.font.name = "Times New Roman"
         style.font.size = Pt(size)
@@ -136,7 +143,7 @@ def formula_xml(value):
     return root
 
 
-def add_figure(doc, block, caption, base, section, start_page):
+def add_figure(owner, block, caption, base, section, start_page, available, nested):
     image = Path(text(block["path"], "图片路径"))
     path = (base / image).resolve(strict=True)
     if image.is_absolute() or not path.is_relative_to(base):
@@ -148,51 +155,30 @@ def add_figure(doc, block, caption, base, section, start_page):
         raise ValueError("width_mm 须为正数")
     if not math.isfinite(width_mm) or not 0 < width_mm <= 155:
         raise ValueError("width_mm 须大于 0 且不超过 155")
+    single = block.get("single_line_caption", False)
+    if type(single) is not bool:
+        raise ValueError("single_line_caption 须为布尔值")
+    if single and display_width(caption) * 115 + 180 > available:
+        raise ValueError("拼图图题可能换行；请缩短总图题及各面板简称")
 
-    p = doc.add_paragraph(style="报告插图")
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.keep_with_next = p.paragraph_format.keep_together = True
+    p = owner.add_paragraph(style="报告插图")
+    visual_paragraph(p, keep_next=True)
     p.paragraph_format.page_break_before = start_page
-    picture = p.add_run().add_picture(str(path), width=Mm(width_mm))
-    maximum = section.page_height - section.top_margin - section.bottom_margin - Mm(18)
+    width = min(Mm(width_mm), Twips(round(available * 0.92) if nested else available))
+    picture = p.add_run().add_picture(str(path), width=width)
+    maximum = (section.page_height or Mm(297)) - (section.top_margin or 0) - (section.bottom_margin or 0) - Mm(22)
+    if maximum <= 0:
+        raise ValueError("页面可用高度不足")
     if picture.height > maximum:
         picture.width = Emu(round(picture.width * maximum / picture.height))
         picture.height = Emu(maximum)
-    p = doc.add_paragraph(caption, style="报告题注")
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.keep_together = True
+    add_caption(owner, caption, above=False)
 
 
-def add_table(doc, block, caption, start_page):
-    rows = block["rows"]
-    if not isinstance(rows, list) or not rows or not isinstance(rows[0], list) or not rows[0]:
-        raise ValueError("rows 须为非空二维数组，第一行为表头")
-    cols = len(rows[0])
-    if any(not isinstance(row, list) or len(row) != cols for row in rows):
-        raise ValueError("各行列数须与表头一致")
-    p = doc.add_paragraph(caption, style="报告题注")
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.keep_with_next = p.paragraph_format.keep_together = True
-    p.paragraph_format.page_break_before = start_page
-    table = doc.add_table(rows=len(rows), cols=cols)
-    table.style = "Table Grid"
-    for index, (row, values) in enumerate(zip(table.rows, rows)):
-        props = row._tr.get_or_add_trPr()
-        props.append(element("w:cantSplit"))
-        if index == 0:
-            props.append(element("w:tblHeader"))
-        for cell, value in zip(row.cells, values):
-            p = cell.paragraphs[0]
-            p.style = "报告表格"
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.keep_with_next = index < len(rows) - 1
-            p.add_run(text(value, "表格单元格；缺测请明确写出")).bold = index == 0
-
-
-def add_formula(doc, block, number, section, start_page):
+def add_formula(owner, block, number, available, start_page):
     math = formula_xml(block["omml"])
-    width = section.page_width - section.left_margin - section.right_margin
-    p = doc.add_paragraph(style="报告公式")
+    width = Twips(available)
+    p = owner.add_paragraph(style="报告公式")
     fmt = p.paragraph_format
     fmt.keep_together = True
     fmt.page_break_before = start_page
@@ -201,6 +187,23 @@ def add_formula(doc, block, number, section, start_page):
     p.add_run("\t")
     p._p.append(math)
     p.add_run(f"\t（{number}）")
+
+
+def body_width(section):
+    width = ((section.page_width or Mm(210)) - (section.left_margin or 0)
+             - (section.right_margin or 0) - (section.gutter or 0))
+    if width <= 0:
+        raise ValueError("页面可用宽度不足")
+    return Emu(width).twips
+
+
+def prose(value):
+    value = text(value, "text")
+    if re.match(r"^图\s*[1-9]\d*(?:[.-]\d+)?\s+\S", value) and value[-1] not in "。！？.!?":
+        raise ValueError("不要用正文模拟图题；请使用带真实图片的 figure")
+    if ARROWS.search(value) and value[-1] not in "。！？.!?" and not re.search(r"[。！？；;]", value):
+        raise ValueError("不可用独立箭头文字链代替插图；请调用 draw_diagram.py 或改写为自然段")
+    return value
 
 
 def render(report, base):
@@ -236,26 +239,42 @@ def render(report, base):
     if abstract:
         doc.add_paragraph("摘要", style="报告摘要附录")
         doc.add_paragraph(abstract, style="报告正文")
+    render_blocks(doc, report["blocks"], base, section, body_width(section), set(), set())
+    return doc
 
+
+def render_blocks(owner, blocks, base, section, available, seen, numbering_kind, anchor=None):
+    nested = anchor is not None
     standard = {"paragraph": "正文", "chapter": "章标题", "section": "一级节",
                 "subsection": "二级节", "subheading": "小标题", "appendix": "摘要附录"}
-    specialized = {"figure": ("图", ("caption", "path"), ("width_mm",)),
-                   "table": ("表", ("caption", "rows"), ()),
+    specialized = {"figure": ("图", ("caption", "path"), ("width_mm", "single_line_caption")),
+                   "table": ("表", ("caption", "rows"), ("style", "caption_bold")),
                    "equation": ("式", ("omml",), ())}
-    seen = set()
-    numbering_kind = set()
-    for index, block in enumerate(report["blocks"], 1):
+    if not isinstance(blocks, list) or not blocks:
+        raise ValueError("blocks 须为非空数组")
+    for index, block in enumerate(blocks, 1):
         try:
             if not isinstance(block, dict):
                 raise ValueError("应为 JSON 对象")
             kind = text(block.get("type"), "type")
+            if kind == "photo_collage":
+                block = collage_figure(block, base)
+                kind = "figure"
             start_page = block.get("page_break_before", False)
             if not isinstance(start_page, bool):
                 raise ValueError("page_break_before 须为布尔值")
+            if nested and start_page:
+                raise ValueError("单元格内不支持强制分页；请在学校模板中调整")
             if kind in standard:
                 object_fields(block, ("type", "text"), ("page_break_before",))
-                p = doc.add_paragraph(text(block["text"], "text"), style=f"报告{standard[kind]}")
-                p.paragraph_format.page_break_before = start_page
+                if nested and kind != "paragraph":
+                    raise ValueError("模板单元格只接收正文、图片、表格和公式块")
+                value = prose(block["text"])
+                if nested:
+                    template_paragraph(owner, anchor, value)
+                else:
+                    p = owner.add_paragraph(value, style=f"报告{standard[kind]}")
+                    p.paragraph_format.page_break_before = start_page
                 continue
             if kind not in specialized:
                 raise ValueError(f"不支持的类型：{kind}")
@@ -263,25 +282,123 @@ def render(report, base):
             object_fields(block, ("type", "number", *needed), ("page_break_before", *extra))
             number = text(block["number"], "number")
             if not NUMBER.fullmatch(number) or (kind, number) in seen:
-                raise ValueError("编号无效或重复（使用字符串，如 \"3.1\" 或 \"1\"）")
+                raise ValueError("编号无效或重复（如 \"3.1\"、\"5-1\" 或 \"1\"）")
             seen.add((kind, number))
-            numbering_kind.add("." in number)
+            numbering_kind.add("." if "." in number else "-" if "-" in number else "")
             if len(numbering_kind) > 1:
                 raise ValueError("请选择统一的按章编号或连续编号")
             if kind == "equation":
-                add_formula(doc, block, number, section, start_page)
+                add_formula(owner, block, number, available, start_page)
                 continue
             caption = text(block["caption"], "caption")
             if kind == "table" and any(unicodedata.category(ch).startswith("P") for ch in caption):
                 raise ValueError("表题正文不能含标点，单位和符号请放表头")
             label = f"{prefix}{number} {caption}"
             if kind == "figure":
-                add_figure(doc, block, label, base, section, start_page)
+                add_figure(owner, block, label, base, section, start_page, available, nested)
             else:
-                add_table(doc, block, label, start_page)
+                rows = block["rows"]
+                if not isinstance(rows, list) or len(rows) < 2 or not isinstance(rows[0], list) or not rows[0]:
+                    raise ValueError("rows 须包含表头和至少一行数据")
+                if any(not isinstance(row, list) or len(row) != len(rows[0]) for row in rows):
+                    raise ValueError("各行列数须与表头一致")
+                rows = [[text(value, "表格内容；缺测请明确写出") for value in row] for row in rows]
+                style, bold = block.get("style", "three_line"), block.get("caption_bold", True)
+                if style not in ("three_line", "grid") or type(bold) is not bool:
+                    raise ValueError("style 只接受 three_line 或 grid，caption_bold 须为布尔值")
+                add_table(owner, rows, label, available, nested=nested, style=style,
+                          bold=bold, start_page=start_page)
         except (ValueError, OSError, etree.XMLSyntaxError, UnrecognizedImageError,
                 InvalidImageStreamError, UnexpectedEndOfFileError) as exc:
             raise ValueError(f"blocks 第 {index} 项：{exc or type(exc).__name__}") from exc
+
+
+def collage_figure(block, base):
+    object_fields(block, ("type", "manifest"), ("page_break_before",))
+    relative = Path(text(block["manifest"], "拼图清单路径"))
+    manifest = (base / relative).resolve(strict=True)
+    if relative.is_absolute() or not manifest.is_relative_to(base) or not manifest.name.endswith(".figure.json"):
+        raise ValueError("拼图清单必须是输入目录内的 .figure.json")
+    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    object_fields(data, ("type", "number", "caption", "path", "width_mm", "single_line_caption"))
+    if data["type"] != "figure" or data["single_line_caption"] is not True:
+        raise ValueError("拼图清单须为单行图题的 figure")
+    image = Path(text(data["path"], "拼图路径"))
+    target = (manifest.parent / image).resolve(strict=True)
+    if image.is_absolute() or not target.is_relative_to(manifest.parent) or target.suffix.lower() != ".png":
+        raise ValueError("拼图必须是清单目录内的 PNG")
+    return {**data, "path": target.relative_to(base).as_posix(),
+            "page_break_before": block.get("page_break_before", False)}
+
+
+def apply_insertions(doc, insertions, base, forced_table=None):
+    if not isinstance(insertions, list) or not insertions:
+        raise ValueError("insertions 须为非空数组")
+    seen, numbering_kind = set(), set()
+    for index, job in enumerate(insertions, 1):
+        try:
+            coordinates = ("table", "row", "column") if forced_table is None else ("row", "column")
+            object_fields(job, (*coordinates, "marker", "blocks"),
+                          ("allow_row_growth", "available_width_mm"))
+            if any(type(job[name]) is not int or job[name] < 0 for name in coordinates):
+                raise ValueError("table、row 和 column 须为从 0 开始的整数")
+            r, c = job["row"], job["column"]
+            table = doc.tables[job["table"]] if forced_table is None else forced_table
+            cell = table.rows[r].cells[c]
+            # 垂直合并的延续格会映射到合并起点，要求用户显式选择起点。
+            if cell._tc.getparent() != table.rows[r]._tr:
+                raise ValueError("请使用垂直合并单元格的起始行定位占位段")
+            marker = text(job["marker"], "marker")
+            matches = [p for p in cell.paragraphs if p.text.strip() == marker]
+            if len(matches) != 1:
+                raise ValueError("目标单元格中须恰有一个与 marker 完全一致的独立占位段")
+            anchor = matches[0]
+            section = doc.sections[-1]
+            for sibling in table._tbl.itersiblings():
+                section_pr = sibling.find(f"{qn('w:pPr')}/{qn('w:sectPr')}")
+                if section_pr is not None:
+                    section = Section(section_pr, doc.part)
+                    break
+            allow = job.get("allow_row_growth", False)
+            if type(allow) is not bool:
+                raise ValueError("allow_row_growth 须为布尔值")
+            affected = [table.rows[r]]
+            for row in list(table.rows)[r + 1:]:
+                if c >= len(row.cells) or row.cells[c]._tc != cell._tc:
+                    break
+                affected.append(row)
+            exact_heights = [
+                height for row in affected for height in row._tr.findall(f"{qn('w:trPr')}/{qn('w:trHeight')}")
+                if height.get(qn("w:hRule")) == "exact"
+            ]
+            if exact_heights and not allow:
+                raise ValueError("目标区域有固定行高，可能裁切内容；学校允许增高时显式设置 allow_row_growth")
+            for height in exact_heights:
+                height.set(qn("w:hRule"), "atLeast")
+            available = cell_available(table, r, cell, body_width(section))
+            if "available_width_mm" in job:
+                cap = job["available_width_mm"]
+                if type(cap) not in (float, int) or not math.isfinite(cap) or not 0 < cap <= 350:
+                    raise ValueError("available_width_mm 须在 0 至 350 之间（不含 0）")
+                available = min(available, Mm(cap).twips)
+            if available < Mm(15).twips:
+                raise ValueError("目标单元格可用宽度不足，请核对模板")
+            existing = list(cell._tc)
+            render_blocks(cell, job["blocks"], base, section, available, seen, numbering_kind, anchor)
+            move_new_content(cell, existing, anchor)
+        except (IndexError, ValueError) as exc:
+            raise ValueError(f"insertions 第 {index} 项：{exc}") from exc
+
+
+def render_in_template(spec, base, path):
+    doc = Document(path)
+    add_styles(doc)
+    if isinstance(spec, dict) and "series" in spec:
+        object_fields(spec, ("series",))
+        add_series(doc, spec["series"], base, apply_insertions, object_fields)
+    else:
+        object_fields(spec, ("insertions",))
+        apply_insertions(doc, spec["insertions"], base)
     return doc
 
 
@@ -290,6 +407,7 @@ def main():
     parser.add_argument("input", type=Path, help="UTF-8 格式的报告 JSON 或 Markdown")
     parser.add_argument("output", type=Path, help="新建的 .docx 路径，不覆盖已有文件")
     parser.add_argument("--mode", choices=("course", "contest"), help="Markdown 输入的内置版式")
+    parser.add_argument("--template", type=Path, help="原学校 DOCX；输入须为模板注入 JSON")
     args = parser.parse_args()
     try:
         if args.output.suffix.lower() != ".docx":
@@ -298,6 +416,10 @@ def main():
         if suffix not in {".md", ".json"}:
             raise ValueError("输入文件扩展名须为 .md 或 .json")
         source = args.input.read_text(encoding="utf-8-sig")
+        if args.template is not None and (
+            suffix != ".json" or args.mode is not None or args.template.suffix.lower() != ".docx"
+        ):
+            raise ValueError("--template 只用于 JSON 注入已有的 .docx，不能与 --mode 合用")
         if suffix == ".md":
             from markdown_input import parse_markdown
 
@@ -306,10 +428,11 @@ def main():
             if args.mode is not None:
                 raise ValueError("JSON 直接使用文件中的 mode，无需传入 --mode")
             report = json.loads(source)
-        doc = render(report, args.input.resolve().parent)
+        base = args.input.resolve().parent
+        doc = render_in_template(report, base, args.template) if args.template else render(report, base)
         with args.output.open("xb") as output:
             doc.save(output)
-    except (OSError, ValueError, BadZipFile) as exc:
+    except (OSError, ValueError, BadZipFile, PackageNotFoundError) as exc:
         parser.exit(2, f"导出失败：{exc}\n")
     print(f"已生成 {args.output}；请在最终 Word 或 PDF 中核验分页、字体和盲审。")
 

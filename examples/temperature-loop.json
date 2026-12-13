@@ -1,0 +1,9 @@
+{
+  "type": "closed_loop",
+  "setpoint": "设定温度",
+  "forward": ["控制系统", "调节阀", "被控过程"],
+  "output": "实际温度",
+  "feedback": "温度测量仪表",
+  "branch": "操作站\n趋势与报警",
+  "branch_from": "feedback"
+}

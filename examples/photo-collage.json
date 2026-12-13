@@ -1,0 +1,9 @@
+{
+  "number": "5-1",
+  "caption": "现场参观记录",
+  "width_mm": 125,
+  "photos": [
+    {"path": "photos/panel.jpg", "label": "展板", "fit": "contain"},
+    {"path": "photos/device.jpg", "label": "设备", "focus": [0.5, 0.4]}
+  ]
+}

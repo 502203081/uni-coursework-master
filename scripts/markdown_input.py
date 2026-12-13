@@ -17,9 +17,9 @@ SYMBOLS = {
 }
 HEADINGS = {2: "chapter", 3: "section", 4: "subsection", 5: "subheading"}
 HEADING = re.compile(r"(#{1,5})[ \t]+(.+)")
-FIGURE = re.compile(r"!\[图\s*([\d.]+)\s+([^\]]+)\]\(([^()]+)\)")
-TABLE_TITLE = re.compile(r"表\s*([\d.]+)\s+(.+)")
-TAG = re.compile(r"\\tag\{([\d.]+)\}\s*$")
+FIGURE = re.compile(r"!\[图\s*([\d.-]+)\s+([^\]]+)\]\(([^()]+)\)")
+TABLE_TITLE = re.compile(r"表\s*([\d.-]+)\s+(.+)")
+TAG = re.compile(r"\\tag\{([\d.-]+)\}\s*$")
 
 
 def math_node(name: str, children: Iterable[etree._Element] = ()) -> etree._Element:
