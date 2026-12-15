@@ -30,10 +30,10 @@ from docx_visuals import (
     template_paragraph, visual_paragraph,
 )
 from template_series import add_series
+from validate_docx import ARROWS, check, fake_figure
 
 MATH_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 NUMBER = re.compile(r"[1-9][0-9]*(?:[.-][1-9][0-9]*)?")
-ARROWS = re.compile(r"→|➔|➜|⇒|⟶|←|↔|<--?>|--?>|<--?")
 STYLES = {
     "正文": ("宋体", 12, 22, 0, False),
     "封面": ("宋体", 12, None, 0, False),
@@ -199,7 +199,8 @@ def body_width(section):
 
 def prose(value):
     value = text(value, "text")
-    if re.match(r"^图\s*[1-9]\d*(?:[.-]\d+)?\s+\S", value) and value[-1] not in "。！？.!?":
+    if fake_figure(value) or (re.match(r"^图\s*[1-9]\d*(?:[.-]\d+)?\s+\S", value)
+                              and value[-1] not in "。！？.!?"):
         raise ValueError("不要用正文模拟图题；请使用带真实图片的 figure")
     if ARROWS.search(value) and value[-1] not in "。！？.!?" and not re.search(r"[。！？；;]", value):
         raise ValueError("不可用独立箭头文字链代替插图；请调用 draw_diagram.py 或改写为自然段")
@@ -408,6 +409,8 @@ def main():
     parser.add_argument("output", type=Path, help="新建的 .docx 路径，不覆盖已有文件")
     parser.add_argument("--mode", choices=("course", "contest"), help="Markdown 输入的内置版式")
     parser.add_argument("--template", type=Path, help="原学校 DOCX；输入须为模板注入 JSON")
+    parser.add_argument("--final", action="store_true", help="发现占位符或电赛实名字段时停止写入")
+    parser.add_argument("--contest", action="store_true", help="学校模板额外执行电赛匿名检查")
     args = parser.parse_args()
     try:
         if args.output.suffix.lower() != ".docx":
@@ -430,6 +433,9 @@ def main():
             report = json.loads(source)
         base = args.input.resolve().parent
         doc = render_in_template(report, base, args.template) if args.template else render(report, base)
+        if args.contest and not args.template:
+            raise ValueError("--contest 仅用于模板；新稿使用 mode=contest")
+        check(doc, args.contest or report.get('mode') == 'contest', args.final)
         with args.output.open("xb") as output:
             doc.save(output)
     except (OSError, ValueError, BadZipFile, PackageNotFoundError) as exc:

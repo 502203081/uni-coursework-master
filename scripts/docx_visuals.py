@@ -91,6 +91,15 @@ def visual_paragraph(p, *, center=True, before=0, after=0, keep_next=False, keep
     put(p_pr, element("w:snapToGrid", val=0), "w:spacing", "w:ind", "w:contextualSpacing", "w:jc", "w:rPr")
 
 
+def clean_marker_style(props):
+    """保留字号、字族、粗体等，移除占位提示专用格式。"""
+    if props is None:
+        return
+    for tag in ('w:vanish', 'w:webHidden', 'w:specVanish', 'w:highlight', 'w:color', 'w:shd'):
+        for child in props.findall(qn(tag)):
+            props.remove(child)
+
+
 def template_paragraph(owner, anchor, value):
     p = owner.add_paragraph()
     if anchor._p.pPr is not None:
@@ -99,11 +108,14 @@ def template_paragraph(owner, anchor, value):
             child = p_pr.find(qn(tag))
             if child is not None:
                 p_pr.remove(child)
+        clean_marker_style(p_pr.find(qn('w:rPr')))
         p._p.insert(0, p_pr)
     run = p.add_run(value)
     reference = next((item for item in anchor.runs if item.text.strip()), None)
     if reference is not None and reference._r.rPr is not None:
         run._r.insert(0, deepcopy(reference._r.rPr))
+    clean_marker_style(run._r.rPr)
+    run.font.hidden = False
     return p
 
 

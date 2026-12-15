@@ -10,9 +10,9 @@ from docx.oxml.ns import qn
 from docx.shared import Pt
 from docx.table import Table
 
-from docx_visuals import element
+from docx_visuals import clean_marker_style, element
 
-TOKEN = re.compile(r"\{\{([^{}\s]+)\}\}")
+TOKEN = re.compile(r"\{\{[ \t　]*([^{}\s]+)[ \t　]*\}\}")
 LOCATIONS = {"实践地点", "参观地点", "实习地点", "活动地点"}
 LOCATION_SEPARATOR = re.compile(r"[、，,；;\r\n]+|[ \t\u3000]{2,}")
 HAN_SPACE = re.compile(r"(?<=[\u3400-\u9fff])[ \t\u3000](?=[\u3400-\u9fff])")
@@ -42,6 +42,13 @@ def normalized_field(name, value):
     return value.strip()
 
 
+def styled_run(source):
+    clone = element('w:r')
+    if source.rPr is not None:
+        clone.append(deepcopy(source.rPr))
+    return clone
+
+
 def patch_range(ranges, start, stop, value):
     for node, a, b in ranges:
         if b <= start or a >= stop:
@@ -49,7 +56,24 @@ def patch_range(ranges, start, stop, value):
         current = node.text or ""
         prefix = current[:max(0, start - a)]
         suffix = current[stop - a:] if stop < b else ""
-        node.text = prefix + (value if a <= start < b else "") + suffix
+        if a <= start < b:
+            # 只清理新值的格式，不改变同一 run 内的标签或后缀。
+            run = node.getparent()
+            inserted = styled_run(run)
+            clean_marker_style(inserted.rPr)
+            inserted.get_or_add_rPr().append(element('w:vanish', val=0))
+            inserted.add_t(value)
+            tail = styled_run(run)
+            if suffix:
+                tail.add_t(suffix).set(SPACE, 'preserve')
+            for child in list(node.itersiblings()):
+                tail.append(child)
+            run.addnext(inserted)
+            if any(child.tag != qn('w:rPr') for child in tail):
+                inserted.addnext(tail)
+            node.text = prefix
+        else:
+            node.text = suffix
         if node.text != node.text.strip():
             node.set(SPACE, "preserve")
 

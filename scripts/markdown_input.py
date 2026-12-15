@@ -106,7 +106,8 @@ def equation_block(source: str) -> dict:
 
 
 def plain(text: str) -> str:
-    if re.search(r"[`*$]|\[.+?\]\(|<[^>]+>|(?<!\w)_.+?_(?!\w)|\\[\(\[]", text):
+    if re.search(r"[`*$]|\[.+?\]\(|</?[A-Za-z][\w:-]*(?:\s+[A-Za-z_:][^<>]*)?/?>|<!--|"
+                 r"(?<!\w)_.+?_(?!\w)|\\[\(\[]", text):
         raise ValueError("正文、题注和表格使用纯文本，独立公式使用 $$ 块")
     return text.strip()
 

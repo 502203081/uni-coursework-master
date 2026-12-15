@@ -81,7 +81,7 @@ python scripts/compose_photos.py photos.json photos-row.png
 
 ## 向学校固定表格模板注入
 
-1. 从学校模板另存 `.docx` 副本，在目标内格放一个独立占位段，如 `[日志正文]`，保留该段的正文样式。已有的表头、签名栏和周边文字继续留在模板。
+1. 从学校模板另存 `.docx` 副本，在目标内格放一个独立占位段，如 `[日志正文]`，沿用正文样式。脚本保留字号、字族，清理填入文字直接继承的颜色、底纹、高亮与隐藏属性；原有标签保留原样。已有的表头、签名栏和周边文字继续留在模板。
 2. 用 [注入 JSON 样例](../examples/fault-comparison-template.json) 组织 `insertions`。每项有 `table`、`row`、`column`（正文顶层表和 `row.cells` 的零起始索引）、`marker`、`blocks`。合并单元格选其起始位置。只替换唯一匹配的占位段，块接收 `paragraph`、`figure`、`photo_collage`、`table`、`equation`。图片路径相对于注入 JSON。
 3. 运行 `python scripts/render_docx.py examples/fault-comparison-template.json practice-log.docx --template school-template.docx`。目标行若锁死高度，默认拒绝，避免字头或表被裁切；学校允许增高时，显式在对应项设置 `allow_row_growth:true`，将固定值改为最小值。模板空间窄时可用 `available_width_mm` 为估算结果给更保守的上限。
 4. 脚本按外层格优选宽度、合并网格及左右内边距估算可用宽度，子表取其 92% 并居中；宽度无法保住短词时会拒绝。三线表或网格表逐格留白：上下 90 dxa、左右 140 dxa，垂直居中，短分类和数值居中、长说明左对齐。实际 Word 渲染仍须核对外层表有无跳页或溢出。
@@ -94,6 +94,27 @@ python scripts/compose_photos.py photos.json photos-row.png
 2. 按[系列输入样例](../examples/practice-series.json)填 `series.prototype_table`（从 0 开始，只数正文顶层表）和有序 `series.entries`。每篇填 `fields`（每个标记有且仅有一个对应值）和 `insertions`，后者含 `row`、`column`、`marker`、`blocks`，不再写 `table`。`实践地点` 等字段推荐传数组；字符串中的顿号、逗号、分号、换行、连续空白和两个汉字间的单空格均视为分隔，统一用 `、`。多词名称含空格时用数组明确边界；不猜无分隔的粘连名称。
 3. 运行 `python scripts/render_docx.py practice-series.json practice-collection.docx --template school-template.docx`。第一篇使用原样表，随后逐篇复制样表并各从新页开始，封面只保留一次；模板已有显式分页时不额外加空页。仅当第一篇起页由模板明确控制时，才考虑关闭首篇分页（`break_before_first:false`）。
 4. 固定表格默认单次一页，先预算 **带图／表约 650–850 字、纯文字约 950–1100 字**。按实际栏宽、行距、图高、表头及签名区调整；图或表较高先从低端试版。脚本不截字、不自动缩字号，也不保证装满一页。最终用 Word 或 PDF 检查总页数、各篇起止、封面次数及有无空页；超页先删重复文字或减少图表。
+
+## 局部修订与终稿检查
+
+只改已有 Word 中的少量普通文字时，用 [patch_docx.py](../scripts/patch_docx.py) 另存。`edits.json` 如下，标题和原文须与原稿一致：
+
+```json
+[{"heading":"第四章 测试方案与测试结果","old":"本次测式","new":"本次测试"}]
+```
+
+```sh
+python scripts/patch_docx.py original.docx edits.json revised.docx
+python scripts/validate_docx.py revised.docx --final
+```
+
+`heading` 可省略，指定时须唯一匹配 Word 标题 1–9 或脚本章、节标题，范围到下一个同级或更高级标题之前。每项在范围内只能命中一次，支持正文、表格文字和静态题注。不跨文字节点，不对同一节点重复改写。自动字段、公式、书签等复杂段落及换图用 Word 副本处理。脚本复核结构数量，修订后另查目录、分页与引用。
+
+新稿与模板默认做草稿检查。完整提交版在导出或修订命令后加 `--final`，已有文件单独运行 [validate_docx.py](../scripts/validate_docx.py)。电赛新稿用 `mode=contest`；模板注入、局部修订或独立检查电赛文件时加 `--contest`。`--contest` 只开启身份筛查，不会重设模板版式。预习等要求保留 `[实测填入]` 的作业使用默认检查，逐项区分指定空栏与真实缺项。
+
+- 明确占位符、可识别的箭头伪图、电赛常见实名字段和作者属性会阻止终稿写入；默认检查仅提示，导出器始终拒绝明确的正文伪图。退出码 2 表示阻断项或处理失败。
+- 段号按对应 XML 部件的段落顺序（含表格）计数，不是页码。全角数学符号、隐藏文字、疑似内部路径、图题与图片位置、图表编号及单项文献顺序提示人工复核。组合引用、多人合稿、分篇编号可能需手动判定。
+- 通过检查不表示完成匿名审查。逐页检查封面、截图、浮动图、校徽、修订记录和文件属性，另核对字数、页数、数据与来源。脚本不自动删除身份信息。
 
 ## 在课程模板或已有 Word 中处理
 
