@@ -1,71 +1,105 @@
 # Uni Coursework Master
 
-根据讲义、任务书、评分表和真实素材，起草、修订或检查大学课程作业。每份交付物只读取对应题型的规则：**工科课设与电赛、课程论文、实践日志、课程问答、编程与数模、翻转课堂与答辩、单次实验与预习**。
+面向 Codex 及兼容 Agent Skills 工具的大学课程作业技能包。把课程 PPT、任务书、评分表和实测或现场素材交给 Agent，它会按对应题型完成起草、润色、模拟查漏，并按需生成可交稿的 Word 文档和配图。
 
-老师或赛事指定的模板和评分标准优先。没有实测、经历或文献依据时标明待补；模拟评分用于查漏，不代表实际成绩。
+实际使用时，以任课老师或赛事指定的模板和评分标准为最高优先级。缺少实测数据、现场细节或文献依据时，只标出待补项，不编造结果；模拟评分仅用于查漏，不代表最终成绩。
+
+## 支持的作业类型
+
+每次任务按最终交付物只加载一个题型模块，避免把论文、实验报告和竞赛规范混在一起：
+
+| 题型 | 适用场景 | 规则入口 |
+| --- | --- | --- |
+| 工科课设与电赛 | 课程设计、工程项目总结、综合实验、电赛报告（含盲审与独立评分项展开） | [engineering-report.md](references/modes/engineering-report.md) |
+| 课程论文 | 专题论文、文献综述、论点展开与引文核对 | [course-paper.md](references/modes/course-paper.md) |
+| 实践日志 | 实习周记、认识实习与社会实践记录（支持学校固定表格模板与多篇合集） | [practice-log.md](references/modes/practice-log.md) |
+| 课程问答 | 章节思考题、限字论述、课堂材料分析 | [course-qa.md](references/modes/course-qa.md) |
+| 编程与数模 | 算法实现、数据分析、数学建模与结果复现 | [code-modeling.md](references/modes/code-modeling.md) |
+| 汇报与翻转课堂 | 专题汇报、答辩 PPT 框架与配套讲稿 | [presentation-and-flipped.md](references/modes/presentation-and-flipped.md) |
+| 实验预习与单次实验 | 实验预习理论估算、常规单次实验操作与记录分析 | [lab-pre-report.md](references/modes/lab-pre-report.md) |
 
 ## 安装与调用
 
-1. 下载仓库并解压，把完整目录命名为 `uni-coursework-master`。保留同级的 `SKILL.md`、`references/` 和 `scripts/`，不要只复制入口文件。
-2. 在 Codex 中跨项目使用，将目录放到用户的 `~/.agents/skills/`；只在一个项目用，则放到该项目的 `.agents/skills/`。安装后应能找到 `.agents/skills/uni-coursework-master/SKILL.md`。
-3. 在 Codex 输入框键入 `$`，选择 `uni-coursework-master` 并附上材料。如果列表没刷新，重启 Codex 再试。还可以直接提供 [SKILL.md](SKILL.md) 的文件路径，请 Codex 按其中流程处理。
+只做文字起草、润色或审稿时，不需要安装任何 Python 依赖。
 
-旧版 `engineering-report-writer` 的工科功能已包含在新版中。其他支持 Agent Skills 的工具可使用完整目录；仅支持聊天附件时，提供入口、本题适用的参考文件和作业材料。文字起草不需要安装以下排版脚本的依赖。
+### 1. 安装到技能目录
 
-## 可以怎样用
+在 Codex 中跨项目使用，将仓库克隆到用户全局技能目录：
 
-> `$uni-coursework-master` 根据任务书和实测记录检查课设报告。先写清各阶段已验证的指标，再列剩余验证；按评分表独立展开工程伦理和经济决策，封面存疑项随交付件单列。
+```sh
+git clone https://github.com/502203081/uni-coursework-master.git ~/.agents/skills/uni-coursework-master
+```
 
-> `$uni-coursework-master` 按学校 Word 模板整理三篇实践日志。先核对展板原图中的数字和单位，再拼照片，正文注明“见图5-1左”；保留一张封面，每篇从新页起。缺少的现场细节标为待补。
+只在单个项目中使用时，克隆到该项目的 `.agents/skills/uni-coursework-master`。
 
-> `$uni-coursework-master` 按实验指导书先写预习报告。用给定参数算理论值，列出量程和接线检查，实测栏先留空。
+也可以直接下载仓库压缩包解压，保持目录名为 `uni-coursework-master`，并保留同级的 `SKILL.md`、`references/` 和 `scripts/`（不要只复制 `SKILL.md`）。安装完成后，应能找到 `uni-coursework-master/SKILL.md`。
 
-> `$uni-coursework-master` 参照我上次定稿的写法，只改本次报告的测试分析。核对摘要、表格与总结的单位、工况和数值。旧稿只借语气，冲突的数据单列给我确认。
+### 2. 在对话中调用
 
-## 工科报告与实践日志
+- **Codex**：在输入框输入 `$`，选择 `uni-coursework-master` 并附上课程资料。如果列表未刷新，重启 Codex 后再试；也可以直接把 [SKILL.md](SKILL.md) 的路径发给它。
+- **其他支持 Agent Skills 的工具**：直接加载完整技能目录。
+- **仅支持附件的聊天工具**：上传 [SKILL.md](SKILL.md)、对应题型的参考文档和你的作业材料即可。
 
-- **工科课设与电赛**：按阶段和工况区分已验证成果与待验证项；评分表单列的高分项独立展开。常规元器件估价在 BOM 表下注明“国内电商公开参考价估算”，不把商品页、返利站或优惠券聚合站列入参考文献。控制类报告在实现章节配核心流程图。详见[工科模式](references/modes/engineering-report.md)。
-- **实践日志**：用亲历细节组织正文，辨清照片、展板和波形里的信息由谁提供，正文引用与拼版方位对应。学校固定表格内可插实拍拼图或规范子表；系列日志可在同一封面下分页写入。详见[实践日志模式](references/modes/practice-log.md)。
+## 使用示例
 
-## 生成 Word 和插图
+直接附上对应材料，用自然语言说明任务和范围即可：
 
-以下命令从仓库根目录运行。脚本使用 Python 3.10 或更高版本，按需要安装依赖。用自带示例生成一份课程版 Word：
+- **检查课设报告**：`$uni-coursework-master 按这份任务书、评分表和实测记录检查我的课设报告，把已验证指标和待补项分开列出，帮我核对工程伦理和经济分析有没有漏项。`
+- **整理多篇实践日志**：`$uni-coursework-master 用学校的 Word 模板整理这三篇实践日志和现场照片。先核对展板图里的数字再拼图，保留一张封面，每篇从新页开始，缺的细节先标待补。`
+- **写实验预习报告**：`$uni-coursework-master 按这份实验指导书写预习报告，先用给定参数算出理论值，列出量程和接线检查项，实测栏留空。`
+- **沿用旧稿文风改局部**：`$uni-coursework-master 参考我上次定稿的写法，只修改这份报告的测试分析部分，并帮我对一遍摘要、表格和总结里的数值与单位，有冲突的数据列出来给我确认。`
+
+## Word 排版、配图与终稿检查
+
+需要直接导出 `.docx`、绘制框图、拼排实拍图或检查终稿时，可按需运行 `scripts/` 下的工具（需 Python 3.10 及以上，以下命令均从仓库根目录执行）。
+
+### 安装基础依赖并试跑
 
 ```sh
 python -m pip install "python-docx>=1.2,<2"
 python scripts/render_docx.py examples/report-input.md demo.docx --mode course
 ```
 
-[Markdown 示例](examples/report-input.md)使用脚本支持的约定格式；也可用 [JSON 输入](examples/report-input.json)组织图、表和公式。已有学校表格时，用 [模板注入](references/docx-rendering.md#向学校固定表格模板注入)填写指定单元格；多篇日志用 [系列模板输入](examples/practice-series.json) 配合 [合集步骤](references/docx-rendering.md#系列日志批量写入)。
+### 常用脚本一览
 
-| 任务 | 工具与用法 |
-| --- | --- |
-| 制作闭环、流程或架构图 | `draw_diagram.py` + Matplotlib，输出 300 DPI PNG。参见[命令与示例](references/docx-rendering.md#绘制真实插图)。 |
-| 将 2–3 张照片等高并排 | `compose_photos.py` + Pillow，输出 300 DPI PNG 和图题清单；通过 `photo_collage` 插入 Word，图题自动标明左右或从左到右。参见[拼版说明](references/docx-rendering.md#并排拼版与自动图题)。 |
+| 脚本 | 用途 | 额外依赖 | 详细说明 |
+| --- | --- | --- | --- |
+| `scripts/render_docx.py` | 从 [Markdown](examples/report-input.md) 或 [JSON](examples/report-input.json) 生成 Word；支持 `--template` 注入学校固定表格与批量生成[系列日志](examples/practice-series.json) | `python-docx` | [Word 实现与模板注入](references/docx-rendering.md#向学校固定表格模板注入) / [系列日志批量写入](references/docx-rendering.md#系列日志批量写入) |
+| `scripts/draw_diagram.py` | 生成闭环控制、流程或系统架构图，输出 300 DPI PNG | `matplotlib` | [绘制真实插图](references/docx-rendering.md#绘制真实插图) |
+| `scripts/compose_photos.py` | 将 2 到 3 张现场照片等高并排，输出 300 DPI PNG 与图题清单，配合 `photo_collage` 自动生成方位图题 | `Pillow` | [并排拼版与自动图题](references/docx-rendering.md#并排拼版与自动图题) |
+| `scripts/validate_docx.py` | 检查占位符、伪图、格式风险及电赛常见实名字段与作者属性 | `python-docx` | [局部修订与终稿检查](references/docx-rendering.md#局部修订与终稿检查) |
+| `scripts/patch_docx.py` | 按唯一原文局部修订已有 Word 的普通文本，另存新文件，不覆盖原稿 | `python-docx` | [局部修订与终稿检查](references/docx-rendering.md#局部修订与终稿检查) |
 
-脚本会应用题注、嵌入图片和三线表等排版设置。交稿前用 Word 或导出的 PDF 核对分页、图片可读性、空白字段及电赛匿名；脚本不能替代这些检查。
-
-## 检查终稿或局部修订
+### 终稿检查与局部修订命令
 
 ```sh
+# 初稿检查（默认允许合理留空）
 python scripts/validate_docx.py demo.docx
+
+# 电赛终稿检查（开启实名筛查与阻断校验）
 python scripts/validate_docx.py contest.docx --contest --final
+
+# 已有文档局部文字修订并另存
 python scripts/patch_docx.py original.docx edits.json revised.docx
 ```
 
-默认允许初稿留空，自带示例会提示待填项。`render_docx.py`、`patch_docx.py` 和 `validate_docx.py` 都支持 `--final`：发现明确占位符等阻断问题时返回非零状态，导出和修订不写入目标文件。电赛新稿按 `mode=contest` 自动检查常见实名字段和作者属性；已有文档和学校模板加 `--contest`。提示人工复核的项目仍须逐项检查。
+`render_docx.py`、`patch_docx.py` 和 `validate_docx.py` 均支持 `--final`：检出明确占位符等阻断项时会返回非零退出码，并阻止写入目标文件。电赛新稿使用 `--mode contest` 会自动开启身份筛查；检查已有文档或学校模板时加 `--contest`。
 
-局部修订按唯一原文另存，只处理简单文本，不覆盖原稿。见[修订示例与检查边界](references/docx-rendering.md#局部修订与终稿检查)。维护者可运行 `python -m unittest discover -s tests -v`，样稿在临时目录生成。
+脚本可以自动处理题注、三线表、嵌入图片和基础校验，但不能替代人工验收。交稿前仍需用 Word 或导出的 PDF 核对分页、图片清晰度、空白栏位以及电赛匿名要求。
 
-## 文档与示例
+## 参考文档
 
 | 入口 | 内容 |
 | --- | --- |
-| [SKILL.md](SKILL.md) | 题型路由与写作、审查、导出流程 |
-| [题型模块](references/modes/) | 七种交付物的写法与专用终检 |
-| [评分与课件对齐](references/rubric-and-lecture.md) · [交稿清单](references/review-checklist.md) | 拆评分表、模拟批改、交付前核对 |
-| [文风对齐](references/style-calibration.md) · [指标对账](references/rubric-and-lecture.md#指标对账) | 从个人定稿提取写法，按本题原始材料复核跨章节数据 |
-| [排版规范](references/formatting-spec.md) · [Word 导出](references/docx-rendering.md) | 字体、图表与公式规则，脚本输入和模板用法 |
-| [对照评测](examples/evaluation.md) | 可复用的试题、验收点和模板检查 |
+| [SKILL.md](SKILL.md) | 题型路由与写作、审查、导出全流程 |
+| [references/modes/](references/modes/) | 七类作业的写作要点与专用终检 |
+| [评分与课件对齐](references/rubric-and-lecture.md) / [交稿清单](references/review-checklist.md) | 拆解评分表、模拟批改与交付前自查 |
+| [文风对齐](references/style-calibration.md) / [指标对账](references/rubric-and-lecture.md#指标对账) | 从个人定稿提取写法，复核跨章节数据一致性 |
+| [排版规范](references/formatting-spec.md) / [Word 实现](references/docx-rendering.md) | 字体、图表与公式规范，以及脚本输入协议 |
+| [对照评测](examples/evaluation.md) | 可复用的测试题、验收点与模板检查 |
 
-仓库中的示例素材仅供试跑。原始培训 PPT、课程材料和报告样稿请单独保存。
+## 说明
+
+- 原 `engineering-report-writer` 的工科报告功能已整合到本仓库中。
+- `examples/` 下的素材仅供试跑脚本，个人课件、原始数据和报告样稿请单独存放。
+- 维护者可运行 `python -m unittest discover -s tests -v` 执行导出与校验测试（样稿会在临时目录中生成）。
