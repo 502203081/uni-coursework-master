@@ -1,6 +1,6 @@
 ---
 name: uni-coursework-master
-description: "依据大学课程 PPT、讲义、评分标准、指导书或任务书，撰写、润色和审查课程大作业、课程论文与文献综述、实践日志、章节论述题、编程数模、翻转课堂 PPT 与讲稿、实验预习和实验报告，尤其适用于工科课设、综合实验和电子设计竞赛（电赛）报告。支持按评分表修稿、Word 排版和电赛盲审。"
+description: "依据课程 PPT、讲义、评分表、指导书或任务书，处理大学课程大作业、论文综述、实践日志、思政或通识实践报告册、章节辨析与简答、作品赏析、编程数模、翻转课堂、实验预习及报告，尤其适用于工科课设、综合实验和电子设计竞赛（电赛）报告。支持按评分表修稿、Word 排版和电赛盲审。"
 ---
 
 # 大学课程作业写作
@@ -18,7 +18,7 @@ description: "依据大学课程 PPT、讲义、评分标准、指导书或任�
 | 工科课设、工程项目总结、综合实验设计、电子设计竞赛或电赛报告 | [工科报告](references/modes/engineering-report.md) |
 | 课程论文、围绕论点展开的专题研究、文献综述 | [课程论文](references/modes/course-paper.md) |
 | 实践日志、实习周记、社会实践过程记录与反思 | [实践日志](references/modes/practice-log.md) |
-| 章节思考题、限字论述、课堂材料分析 | [课程问答](references/modes/course-qa.md) |
+| 章节习题、限字论述、材料分析、填答式实践报告册、作品赏析或读后感 | [课程问答](references/modes/course-qa.md) |
 | 编程、算法、数模、统计及数据分析作业，主要评分对象为可复现的计算与验证 | [编程与数模](references/modes/code-modeling.md) |
 | 翻转课堂、专题汇报、答辩 PPT 与讲稿 | [汇报与翻转课堂](references/modes/presentation-and-flipped.md) |
 | 按实验指导书完成预习或常规单次实验报告，主要评分对象为该实验的原理、操作及记录 | [实验预习与单次实验](references/modes/lab-pre-report.md) |

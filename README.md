@@ -13,7 +13,7 @@
 | 工科课设与电赛 | 课程设计、工程项目总结、综合实验、电赛报告（含盲审与独立评分项展开） | [engineering-report.md](references/modes/engineering-report.md) |
 | 课程论文 | 专题论文、文献综述、论点展开与引文核对 | [course-paper.md](references/modes/course-paper.md) |
 | 实践日志 | 实习周记、认识实习与社会实践记录（支持学校固定表格模板与多篇合集） | [practice-log.md](references/modes/practice-log.md) |
-| 课程问答 | 章节思考题、限字论述、课堂材料分析 | [course-qa.md](references/modes/course-qa.md) |
+| 课程问答 | 章节思考题、限字论述、课堂材料分析，含思政／通识实践报告册与作品赏析 | [course-qa.md](references/modes/course-qa.md) |
 | 编程与数模 | 算法实现、数据分析、数学建模与结果复现 | [code-modeling.md](references/modes/code-modeling.md) |
 | 汇报与翻转课堂 | 专题汇报、答辩 PPT 框架与配套讲稿 | [presentation-and-flipped.md](references/modes/presentation-and-flipped.md) |
 | 实验预习与单次实验 | 实验预习理论估算、常规单次实验操作与记录分析 | [lab-pre-report.md](references/modes/lab-pre-report.md) |
@@ -46,6 +46,7 @@ git clone https://github.com/502203081/uni-coursework-master.git ~/.agents/skill
 
 - **检查课设报告**：`$uni-coursework-master 按这份任务书、评分表和实测记录检查我的课设报告，把已验证指标和待补项分开列出，帮我核对工程伦理和经济分析有没有漏项。`
 - **整理多篇实践日志**：`$uni-coursework-master 用学校的 Word 模板整理这三篇实践日志和现场照片。先核对展板图里的数字再拼图，保留一张封面，每篇从新页开始，缺的细节先标待补。`
+- **填写思政实践报告册**：`$uni-coursework-master 按题号填写这份报告册。案例紧扣原文，辨析回到教材，赏析用可核查的作品细节。正文不加论文引注；缺本人线下经历时单列提醒。`
 - **写实验预习报告**：`$uni-coursework-master 按这份实验指导书写预习报告，先用给定参数算出理论值，列出量程和接线检查项，实测栏留空。`
 - **沿用旧稿文风改局部**：`$uni-coursework-master 参考我上次定稿的写法，只修改这份报告的测试分析部分，并帮我对一遍摘要、表格和总结里的数值与单位，有冲突的数据列出来给我确认。`
 
