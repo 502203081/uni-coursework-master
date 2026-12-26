@@ -23,11 +23,11 @@ description: "依据课程 PPT、讲义、评分表、指导书或任务书，�
 | 翻转课堂、专题汇报、答辩 PPT 与讲稿 | [汇报与翻转课堂](references/modes/presentation-and-flipped.md) |
 | 按实验指导书完成预习或常规单次实验报告，主要评分对象为该实验的原理、操作及记录 | [实验预习与单次实验](references/modes/lab-pre-report.md) |
 
-读[评分与课件对齐](references/rubric-and-lecture.md)的对齐协议和当前题型给分行。定位指定讲次、页码、术语、符号和模型，列出“给分项 → 正文或讲稿位置 → 证据／缺项”。无正式细则才推定权重，若调整注明理由；附件不可读时标明未核实的页和要求。
+读[评分与课件对齐](references/rubric-and-lecture.md)，定位讲次、页码、术语与模型，记录给分项、位置和缺证。多题或固定栏位按[逐题核对](references/task-decomposition.md)建清单。无官方细则才推定权重；附件不可读标未核实。
 
 ## Step 1　锚定素材
 
-提取实际器件、接线、原始数据、经历、代码、指定讲次、工具或汇报时长。区分任务阈值、教材例题、理论值、仿真值、实测值和个人观察。用户要求先出初稿、框架、预习，或已说数据后补，直接起草，用 `[待补充：具体内容]` 或 `[实测填入]` 留出准确位置。仅当用户要求完整终稿或直接导出可提交版且缺核心条件时，一次询问最多 4 项，先做不受缺项影响的部分。
+提取实际器件、接线、原始数据、经历、代码、指定讲次、工具或汇报时长。区分任务阈值、教材例题、理论值、仿真值、实测值和个人观察。初稿、框架、预习或数据后补直接起草。**题型留白规则优先**：报告册仅缺本人线下经历时在栏内占位，其他缺项单列在答案外；预习仅实测栏留 `[实测填入]`；一般草稿用 `[待补充：具体内容]`。仅当要求可提交终稿且缺核心条件时，一次询问最多 4 项，先做其余部分。
 
 有现场照片、波形截图或展板图，动笔前必须放大查看原图并核对可读的数字及单位、型号、原话、标准名，记录源图和区域。选相关信息写进正文，用最终图号及左／中／右位置回指。展板数字归给展板，波形读数注明通道和量程；OCR 只作辅助，辨不清就标待核，不猜。
 
@@ -39,7 +39,7 @@ description: "依据课程 PPT、讲义、评分表、指导书或任务书，�
 
 ## Step 3　按题型重写口吻
 
-有个人定稿或改前改后对照时，先按[文风对齐](references/style-calibration.md)提炼写法。读[学生口吻与证据](references/student-tone-guide.md)中的共用规则和当前题型语态。按条件、例证、因果或行动串起自然段，删空泛修饰、机械过渡与正文中的碎片列表，按需保留答题分点、幻灯片短语、参数表和操作步骤。数值、单位、术语与证据强度随稿保留。工科可参考[方案与误差示范](examples/good-excerpt.md)，只借写法。
+有个人定稿或 `~/.agents/personal-writing-profile/general.md` 时按[文风对齐](references/style-calibration.md)处理。读[学生口吻与证据](references/student-tone-guide.md)的共用规则和当前语态。用证据和因果串起段落，删套话与碎片列表，保留必要分点、参数表和操作步骤。数值、单位、术语与证据强度不变。工科可参考[方案与误差示范](examples/good-excerpt.md)。
 
 ## Step 4　模拟任课老师批改
 
@@ -47,6 +47,6 @@ description: "依据课程 PPT、讲义、评分表、指导书或任务书，�
 
 ## Step 5　按需排版与导出
 
-仅处理 Word 时读[格式规范](references/formatting-spec.md)及[Word 实现](references/docx-rendering.md)。核对模板、页限与盲审。新稿用 Markdown 或 JSON／OMML 与[导出脚本](scripts/render_docx.py)；学校表格用 `--template`，旧稿局部文字用[修订脚本](scripts/patch_docx.py)。可渲染时实际查看有图表的页面，检查图下表上、裁切、换行、居中和分页；终稿用 `--final`，已有 Word 用[检查脚本](scripts/validate_docx.py)，竞赛另查盲审硬约束。仅需文本时直接交付。
+仅处理 Word 时读[格式规范](references/formatting-spec.md)及[Word 实现](references/docx-rendering.md)。首次运行先[检测环境](scripts/check_env.py)。新稿用[导出脚本](scripts/render_docx.py)，学校表格加 `--template`，局部改字用[修订脚本](scripts/patch_docx.py)。按题型[检查](scripts/validate_docx.py)，终稿加 `--final`，固定报告册用 `--original` 对照原册，需统计时用 `--report` 另存检查记录。能渲染就生成[逐页预览](scripts/render_preview.py)，目查图表、裁切、换行和分页，竞赛另查盲审。纯文本直接交付。
 
 [培训要点索引](references/ppt-source-index.md)仅在追溯原工科或电赛规则出处时查阅。

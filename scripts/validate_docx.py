@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -11,11 +12,13 @@ from docx import Document
 from docx.opc.exceptions import PackageNotFoundError
 from docx.oxml.ns import nsmap, qn
 from lxml import etree
+from course_checks import (IDENTITY, add_options, citation_numbers, measurement_cells,
+                           repeated_openings, split_identity, workbook)
+from document_review import metric_warnings, template_errors, word_counts
 
 ARROWS = re.compile(r"→|➔|➜|⇒|⟶|←|↔|<--?>|--?>|<--?")
 LABEL = re.compile(r"^([图表])\s*(\d+(?:[.-]\d+)?)\s+\S")
 PLACEHOLDER = re.compile(r"[\[【](?:待补充|待填|实测填入|待核实|日志正文|请填写|待确认)[^\]】]*[\]】]|\{\{[^{}]+\}\}")
-IDENTITY = re.compile(r"(?:学校|学院|院校|姓名|学号|队名|队伍?代码|参赛队号|指导教师|指导老师|作者)\s*[:：]\s*\S|(?:学号|队伍代码)\s*\d{4,}")
 INTERNAL = re.compile(r"项目会话|[A-Za-z]:[\\/]|(?:\d{8}|\d{4}[-_]\d\d[-_]\d\d)[^\s，。]*\.csv\b", re.I)
 PARTS = re.compile(r"/word/(?:document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$")
 
@@ -32,9 +35,31 @@ def has_picture(p):
         if node.get(qn('r:embed')) or node.get(qn('r:id')))
 
 
-def audit(doc, contest=False):
+def adjacent_chain(p, text):
+    if text.endswith(('。','！','？','.','!','?')) or re.search('所示|中的|中，|表示|见图|如图', text):
+        return False
+    for other in (p.getprevious(), p.getnext()):
+        if other is None or other.tag != qn('w:p') or has_picture(other):
+            continue
+        value = ''.join(n.text or '' for n in other.iter(qn('w:t'))).strip()
+        if ARROWS.search(value) and len(value) <= 100 and not re.search(r'[，。！？；;：:]', value.rstrip('。.')):
+            return True
+    return False
+
+
+def audit(doc, contest=False, profile='general', tasks=None, *, counts=None):
     errors, notes = [], []
-    numbers, citations, bibliography = {}, [], []
+    if tasks is not None and profile != 'workbook':
+        raise ValueError('--tasks 仅适用于 --profile workbook')
+    if contest and profile == 'prelab':
+        raise ValueError('竞赛提交不能使用预习留白模式')
+    if profile == 'workbook':
+        workbook(doc, tasks, errors, notes, counts)
+    if profile in ('practice', 'workbook'):
+        notes.extend(repeated_openings(doc))
+    if profile == 'engineering' or contest:
+        notes.extend(metric_warnings(doc))
+    numbers, citations, bibliography = {}, {}, []
     if contest:
         for field in ('author', 'last_modified_by'):
             if getattr(doc.core_properties, field, '').strip():
@@ -44,16 +69,24 @@ def audit(doc, contest=False):
         if not PARTS.fullmatch(name):
             continue
         root = etree.fromstring(part.blob, etree.XMLParser(resolve_entities=False, no_network=True))
+        if contest:
+            errors.extend(split_identity(root, Path(name).stem))
+        allowed = set(measurement_cells(root)) if profile == 'prelab' and name == '/word/document.xml' else set()
         in_refs = False
         for i, p in enumerate(root.iter(qn('w:p')), 1):
             loc = f'{Path(name).stem} 第{i}段：'
             text = ''.join(n.text or '' for n in p.iter(qn('w:t'), qn('m:t'))).strip()
             if not text:
                 continue
-            if PLACEHOLDER.search(text):
+            normalized = text.translate(str.maketrans('［］｛｝', '[]{}'))
+            if normalized == '[实测填入]' and next(p.iterancestors(qn('w:tc')), None) in allowed:
+                continue
+            if PLACEHOLDER.search(normalized):
                 errors.append(loc + '仍有待填占位符')
+            if profile == 'engineering' and re.search(r'(?<!\w)(?:AT|dianji|REL|SWAP)(?!\w)', text, re.ASCII):
+                notes.append(loc + '确认工程缩写已定义，清除私有工程名')
             if contest:
-                if IDENTITY.search(text):
+                if IDENTITY.search(re.sub(r'[\s\u200b\ufeff]+', '', text)):
                     errors.append(loc + '发现实名或队伍字段')
                 elif re.search(r'大学|学院|学校|参赛队', text):
                     notes.append(loc + '核对是否透露学校或队伍身份')
@@ -71,7 +104,7 @@ def audit(doc, contest=False):
             if label:
                 kind, number = label.groups()
                 if kind == '图' and not has_picture(p.getprevious()):
-                    if fake_figure(text):
+                    if fake_figure(text) or adjacent_chain(p, text):
                         errors.append(loc + '箭头文字不能代替图片')
                     elif not text.endswith(('。','！','？','.','!','?')):
                         notes.append(loc + '疑似图题上方没有嵌入图片')
@@ -87,24 +120,41 @@ def audit(doc, contest=False):
                 if re.fullmatch(r'参考文献\s*[:：]?', text):
                     in_refs = True
                 elif in_refs:
-                    entry = re.match(r'\[(\d+)\]', text)
+                    entry = re.match(r'[\[［]\s*(\d{1,6})\s*[\]］]', text)
                     if entry:
                         bibliography.append(int(entry[1]))
                 else:
-                    for match in re.finditer(r'\[(\d+)\]', text):
-                        n = int(match[1])
-                        if n not in citations:
-                            citations.append(n)
+                    for n in citation_numbers(text):
+                        if n is None:
+                            notes.append(loc + '引用区间异常，请按原文复核')
+                        else:
+                            citations[n] = None
+    if profile == 'paper' and citations and not bibliography:
+        notes.append('正文有数字引用，未能识别对应的顺序编码文献列表')
     if bibliography:
         if bibliography != list(range(1, len(bibliography)+1)):
             notes.append('参考文献：检查编号是否连续、有无重复')
-        if citations != bibliography:
-            notes.append('参考文献：请对照正文单项引用的首次出现顺序，区间和组合引用需人工核对')
+        if list(citations) != bibliography:
+            notes.append('参考文献：正文首次引用顺序或编号集合与文末不符，核对组合引文和漏引项')
     return errors, notes
 
 
-def check(doc, contest=False, final=False):
-    errors, notes = audit(doc, contest)
+def check(doc, contest=False, final=False, profile='general', tasks=None, *, original=None, report=None):
+    if original is not None and profile != 'workbook':
+        raise ValueError('--original 仅用于固定表格的 --profile workbook')
+    if report is not None and report.suffix.lower() != '.json':
+        raise ValueError('--report 请指定新的 .json 文件')
+    answers = []
+    errors, notes = audit(doc, contest, profile, tasks, counts=answers)
+    if original is not None:
+        errors.extend(template_errors(Document(original), doc, tasks))
+    if report is not None:
+        data = dict(profile=profile, contest=contest, final=final, template_compared=original is not None,
+                    blocked=bool(errors and final), issues=errors, review=notes,
+                    counts=word_counts(doc), answers=answers,
+                    scope='仅结构检查；事实、图片、分页、模板版面和匿名仍须人工复核。')
+        with report.open('x', encoding='utf-8') as stream:
+            json.dump(data, stream, ensure_ascii=False, indent=2)
     for item in errors:
         print(('阻止交稿：' if final else '草稿待补：') + item, file=sys.stderr)
     for item in notes:
@@ -119,9 +169,13 @@ def main():
     parser.add_argument('input', type=Path)
     parser.add_argument('--contest', action='store_true', help='检查常见身份标记及作者属性')
     parser.add_argument('--final', action='store_true', help='发现阻断项时以非零状态退出')
+    parser.add_argument('--original', type=Path, help='固定报告册的原始 DOCX；检查答题格之外是否被改动')
+    parser.add_argument('--report', type=Path, help='新建独立 JSON，记录问题、复核项与字数')
+    add_options(parser)
     args = parser.parse_args()
     try:
-        check(Document(args.input), args.contest, args.final)
+        check(Document(args.input), args.contest, args.final, args.profile, args.tasks,
+              original=args.original, report=args.report)
     except (OSError, KeyError, ValueError, BadZipFile, PackageNotFoundError, etree.XMLSyntaxError) as exc:
         parser.exit(2, f'检查失败：{exc}\n')
 

@@ -31,6 +31,7 @@ from docx_visuals import (
 )
 from template_series import add_series
 from validate_docx import ARROWS, check, fake_figure
+from course_checks import add_options
 
 MATH_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 NUMBER = re.compile(r"[1-9][0-9]*(?:[.-][1-9][0-9]*)?")
@@ -411,6 +412,7 @@ def main():
     parser.add_argument("--template", type=Path, help="原学校 DOCX；输入须为模板注入 JSON")
     parser.add_argument("--final", action="store_true", help="发现占位符或电赛实名字段时停止写入")
     parser.add_argument("--contest", action="store_true", help="学校模板额外执行电赛匿名检查")
+    add_options(parser)
     args = parser.parse_args()
     try:
         if args.output.suffix.lower() != ".docx":
@@ -435,7 +437,7 @@ def main():
         doc = render_in_template(report, base, args.template) if args.template else render(report, base)
         if args.contest and not args.template:
             raise ValueError("--contest 仅用于模板；新稿使用 mode=contest")
-        check(doc, args.contest or report.get('mode') == 'contest', args.final)
+        check(doc, args.contest or report.get('mode') == 'contest', args.final, args.profile, args.tasks)
         with args.output.open("xb") as output:
             doc.save(output)
     except (OSError, ValueError, BadZipFile, PackageNotFoundError) as exc:

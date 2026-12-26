@@ -14,6 +14,7 @@ from docx.oxml.ns import qn
 from lxml import etree
 
 from validate_docx import check, fake_figure
+from course_checks import add_options
 
 
 def heading_level(p):
@@ -63,12 +64,25 @@ def plan(doc, edits):
         if (any(c.tag not in (qn('w:pPr'), qn('w:r')) for c in p)
                 or any(c.tag not in (qn('w:rPr'), qn('w:t')) for r in p.findall(qn('w:r')) for c in r)):
             raise ValueError(f'第{i}项目标段含字段、公式、书签等复杂对象，请在 Word 中处理')
-        nodes = [t for t in p.iter(qn('w:t')) if old in (t.text or '')]
-        if len(nodes) != 1 or nodes[0] in changes:
-            raise ValueError(f'第{i}项跨文字节点或重复修改同一节点，请拆分或合并修订')
         if fake_figure(text.replace(old, new)):
             raise ValueError('不能用文字箭头冒充插图')
-        changes[nodes[0]] = nodes[0].text.replace(old, new)
+        start = text.index(old)
+        stop = start + len(old)
+        offset = 0
+        styles = set()
+        for node in p.iter(qn('w:t')):
+            value = node.text or ''
+            end = offset + len(value)
+            if value and offset < stop and end > start:
+                if node in changes:
+                    raise ValueError(f'第{i}项重复修改同一文字节点，请合并修订')
+                props = node.getparent().find(qn('w:rPr'))
+                styles.add(etree.tostring(props, method='c14n', exclusive=True) if props is not None else b'')
+                if len(styles) > 1:
+                    raise ValueError(f'第{i}项跨不同字符格式，请缩小替换范围')
+                changes[node] = (value[:max(0, start - offset)] +
+                                 (new if offset <= start else '') + value[stop - offset:])
+            offset = end
     return changes
 
 
@@ -103,13 +117,14 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--contest', action='store_true')
     parser.add_argument('--final', action='store_true')
+    add_options(parser)
     args = parser.parse_args()
     try:
         if any(p.suffix.lower() != '.docx' for p in (args.input, args.output)):
             raise ValueError('输入和输出文档须为 .docx')
         edits = json.loads(args.edits.read_text(encoding='utf-8-sig'))
         data, doc = patch(args.input.read_bytes(), edits)
-        check(doc, args.contest, args.final)
+        check(doc, args.contest, args.final, args.profile, args.tasks)
         with args.output.open('xb') as stream:
             stream.write(data)
     except (OSError, KeyError, ValueError, BadZipFile, PackageNotFoundError, etree.XMLSyntaxError) as exc:

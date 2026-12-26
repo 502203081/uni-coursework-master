@@ -57,9 +57,13 @@ git clone https://github.com/502203081/uni-coursework-master.git ~/.agents/skill
 ### 安装基础依赖并试跑
 
 ```sh
+python -X utf8 scripts/check_env.py word
+# 仅在检查提示依赖缺失时安装
 python -m pip install "python-docx>=1.2,<2"
 python scripts/render_docx.py examples/report-input.md demo.docx --mode course
 ```
+
+电脑有多套 Python 时，先看检测输出第一行的解释器路径。后续用同一个解释器运行脚本。绘图、拼图及 PDF 预览可分别检查 `diagram`、`photos`、`preview`，例如 `python -X utf8 scripts/check_env.py word preview`。检查只导入依赖，不改系统设置。
 
 ### 常用脚本一览
 
@@ -68,14 +72,27 @@ python scripts/render_docx.py examples/report-input.md demo.docx --mode course
 | `scripts/render_docx.py` | 从 [Markdown](examples/report-input.md) 或 [JSON](examples/report-input.json) 生成 Word；支持 `--template` 注入学校固定表格与批量生成[系列日志](examples/practice-series.json) | `python-docx` | [Word 实现与模板注入](references/docx-rendering.md#向学校固定表格模板注入) / [系列日志批量写入](references/docx-rendering.md#系列日志批量写入) |
 | `scripts/draw_diagram.py` | 生成闭环控制、流程或系统架构图，输出 300 DPI PNG | `matplotlib` | [绘制真实插图](references/docx-rendering.md#绘制真实插图) |
 | `scripts/compose_photos.py` | 将 2 到 3 张现场照片等高并排，输出 300 DPI PNG 与图题清单，配合 `photo_collage` 自动生成方位图题 | `Pillow` | [并排拼版与自动图题](references/docx-rendering.md#并排拼版与自动图题) |
-| `scripts/validate_docx.py` | 检查占位符、伪图、格式风险及电赛常见实名字段与作者属性 | `python-docx` | [局部修订与终稿检查](references/docx-rendering.md#局部修订与终稿检查) |
+| `scripts/validate_docx.py` | 核对报告册答题格与原模板、预习留白、电赛身份、伪图和引文；可另存逐题字数与工程读数差异 | `python-docx` | [专项检查和独立报告](references/docx-rendering.md#题型检查与逐页预览) |
 | `scripts/patch_docx.py` | 按唯一原文局部修订已有 Word 的普通文本，另存新文件，不覆盖原稿 | `python-docx` | [局部修订与终稿检查](references/docx-rendering.md#局部修订与终稿检查) |
+| `scripts/render_preview.py` | 从 Word 或 PDF 生成逐页图片和版面复核提示 | `pdfplumber`、`pypdfium2`、`Pillow`，DOCX 另需 Word 或 LibreOffice | [预览与检查范围](references/docx-rendering.md#题型检查与逐页预览) |
 
 ### 终稿检查与局部修订命令
 
 ```sh
 # 初稿检查（默认允许合理留空）
 python scripts/validate_docx.py demo.docx
+
+# 固定报告册：先按原册调整示例清单，original.docx 是原始空白表
+python scripts/validate_docx.py workbook.docx --profile workbook --tasks examples/workbook-tasks.json --original original.docx --report workbook-check.json --final
+
+# 实验预习：仅放行实测表格中单独的 [实测填入]
+python scripts/validate_docx.py prelab.docx --profile prelab --final
+
+# 工程报告：分章字数与同名指标的不同读数
+python scripts/validate_docx.py demo.docx --profile engineering --report demo-check.json --final
+
+# 输出到新目录，复核逐页 PNG 和 layout.txt
+python scripts/render_preview.py report.pdf preview
 
 # 电赛终稿检查（开启实名筛查与阻断校验）
 python scripts/validate_docx.py contest.docx --contest --final
@@ -86,9 +103,13 @@ python scripts/patch_docx.py original.docx edits.json revised.docx
 
 `render_docx.py`、`patch_docx.py` 和 `validate_docx.py` 均支持 `--final`：检出明确占位符等阻断项时会返回非零退出码，并阻止写入目标文件。电赛新稿使用 `--mode contest` 会自动开启身份筛查；检查已有文档或学校模板时加 `--contest`。
 
+`--report` 和 `--original` 仅用于独立检查。即便终稿有阻断项，已完成检查的结果仍会写入指定的新 JSON，已有文件不会覆盖。`issues` 是待修问题，`review` 是人工复核项，`counts` 与 `answers` 分别记录文档和答题格统计。检查记录只留作自查，不随作业交给老师。
+
 脚本可以自动处理题注、三线表、嵌入图片和基础校验，但不能替代人工验收。交稿前仍需用 Word 或导出的 PDF 核对分页、图片清晰度、空白栏位以及电赛匿名要求。
 
 ## 参考文档
+
+多题作业先按[原题清单](references/task-decomposition.md)逐问验收。STM32 等工程报告可按[源码核对](references/engineering/source-code-analysis.md)区分配置、实际执行路径与实测证据。可选个人文风放在本地 `~/.agents/personal-writing-profile/`，使用 `general.md` 和题型同名文件，无需上传。
 
 | 入口 | 内容 |
 | --- | --- |
