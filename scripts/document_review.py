@@ -5,7 +5,7 @@ import re
 
 from docx.oxml.ns import qn
 
-from course_checks import answer_cells, cell_text
+from course_checks import answer_cells, cell_text, heading_level
 
 
 def table_shape(table):
@@ -67,6 +67,7 @@ def word_counts(doc):
         if not text:
             continue
         style = p.style.name if p.style else ''
+        level = heading_level(p)
         length = len(re.sub(r'\s+', '', text))
         if style in ('报告报告题目', '报告封面', 'Title', 'Subtitle'):
             groups['front'] += length
@@ -77,12 +78,16 @@ def word_counts(doc):
             group = 'abstract'
         elif re.fullmatch(r'参考(?:文献|资料)[:：]?', text):
             group = 'references'
-        elif text.startswith('附录') and (style in ('报告摘要附录', 'Heading 1') or len(text) < 20):
+        elif text.startswith('附录') and (style == '报告摘要附录' or level == 1 or len(text) < 20):
             group = 'appendix'
-        elif style in ('报告章标题', 'Heading 1') or re.match(r'^第[一二三四五六七八九十百\d]+章(?:\s|$)', text):
+        elif level == 1 or (len(text) <= 40 and text[-1] not in '。！？.!?'
+                            and re.match(r'^(?:第[一二三四五六七八九十百\d]+[章节篇](?:\s|$)|[一二三四五六七八九十]+、)', text)):
             group = 'body'
             chapters.append(dict(heading=text, characters=0))
-        elif not (style.startswith('Heading ') or style in ('报告一级节', '报告二级节', '报告小标题', '报告公式')):
+        elif level is not None or style in ('报告小标题', '报告公式'):
+            if group == 'abstract':
+                group = 'body'
+        else:
             groups[group] += length
             if group == 'body' and chapters:
                 chapters[-1]['characters'] += length
@@ -94,7 +99,7 @@ UNITS = {
     's': ('s', 0), 'ms': ('s', -3), 'μs': ('s', -6), 'us': ('s', -6),
     'Hz': ('Hz', 0), 'kHz': ('Hz', 3), 'MHz': ('Hz', 6),
     'V': ('V', 0), 'mV': ('V', -3), 'A': ('A', 0), 'mA': ('A', -3),
-    'm': ('m', 0), 'cm': ('m', -2), 'mm': ('m', -3), '%': ('%', 0), '℃': ('℃', 0),
+    'm': ('m', 0), 'cm': ('m', -2), 'mm': ('m', -3), '%': ('%', 0), '°C': ('℃', 0), '℃': ('℃', 0),
 }
 METRIC = r'(?:最大|平均|最小)?(?:响应时间|调节时间|稳定时间|延迟|采样周期|控制周期|采样率|采样频率|截止频率|稳态误差|绝对误差|相对误差|超调量|输出电压|输出电流|温度偏差)'
 UNIT = '(?:' + '|'.join(UNITS) + ')'

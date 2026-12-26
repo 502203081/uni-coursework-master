@@ -72,21 +72,40 @@ class CourseChecks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     audit(doc, profile='workbook', tasks=path)
 
-    def test_runs(self):
+    def test_runs_and_word_markers(self):
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
         doc = Document()
+        style = doc.styles.add_style('标题 1', 1)
+        doc.add_paragraph('第一章 测试', style=style)
         para = doc.add_paragraph()
         for value in ['时间约3','5',' ms，空载。']:
             para.add_run(value)
-        edits = [dict(old='35 ms', new='36 ms')]
+        proof = OxmlElement('w:proofErr')
+        proof.set(qn('w:type'), 'gramStart')
+        para._p.insert(1, proof)
+        bm_s = OxmlElement('w:bookmarkStart')
+        bm_s.set(qn('w:id'), '0')
+        bm_s.set(qn('w:name'), '_GoBack')
+        bm_e = OxmlElement('w:bookmarkEnd')
+        bm_e.set(qn('w:id'), '0')
+        para._p.append(bm_s)
+        para._p.append(bm_e)
+        para.runs[0]._r.insert(0, OxmlElement('w:lastRenderedPageBreak'))
+        edits = [dict(heading='第一章 测试', old='35 ms', new='36 ms')]
         stream = BytesIO()
         doc.save(stream)
         _, revised = patch(stream.getvalue(), edits)
-        self.assertEqual(revised.paragraphs[0].text, '时间约36 ms，空载。')
+        self.assertEqual(revised.paragraphs[1].text, '时间约36 ms，空载。')
         para.runs[1].bold = True
         stream = BytesIO()
         doc.save(stream)
         with self.assertRaisesRegex(ValueError, '不同字符格式'):
             patch(stream.getvalue(), edits)
+
+    def test_workbook_allows_zero_interval(self):
+        doc = form([['第1题', '归一化权重取值范围为 [0, 1]，兼顾效率与秩序。']])
+        self.assertEqual(audit(doc, profile='workbook')[0], [])
 
     def test_repeat(self):
         doc = Document()

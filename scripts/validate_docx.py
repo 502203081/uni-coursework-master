@@ -5,6 +5,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 from zipfile import BadZipFile
 
@@ -20,6 +21,7 @@ ARROWS = re.compile(r"→|➔|➜|⇒|⟶|←|↔|<--?>|--?>|<--?")
 LABEL = re.compile(r"^([图表])\s*(\d+(?:[.-]\d+)?)\s+\S")
 PLACEHOLDER = re.compile(r"[\[【](?:待补充|待填|实测填入|待核实|日志正文|请填写|待确认)[^\]】]*[\]】]|\{\{[^{}]+\}\}")
 INTERNAL = re.compile(r"项目会话|[A-Za-z]:[\\/]|(?:\d{8}|\d{4}[-_]\d\d[-_]\d\d)[^\s，。]*\.csv\b", re.I)
+CODE_TOKEN = re.compile(r"(?<![A-Za-z0-9_/.:-])[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+(?![A-Za-z0-9_/.])")
 PARTS = re.compile(r"/word/(?:document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$")
 
 
@@ -72,19 +74,23 @@ def audit(doc, contest=False, profile='general', tasks=None, *, counts=None):
         if contest:
             errors.extend(split_identity(root, Path(name).stem))
         allowed = set(measurement_cells(root)) if profile == 'prelab' and name == '/word/document.xml' else set()
-        in_refs = False
+        in_refs = in_appendix = False
         for i, p in enumerate(root.iter(qn('w:p')), 1):
             loc = f'{Path(name).stem} 第{i}段：'
             text = ''.join(n.text or '' for n in p.iter(qn('w:t'), qn('m:t'))).strip()
             if not text:
                 continue
+            if name == '/word/document.xml' and text.startswith('附录') and len(text) < 25:
+                in_appendix = True
             normalized = text.translate(str.maketrans('［］｛｝', '[]{}'))
             if normalized == '[实测填入]' and next(p.iterancestors(qn('w:tc')), None) in allowed:
                 continue
             if PLACEHOLDER.search(normalized):
                 errors.append(loc + '仍有待填占位符')
-            if profile == 'engineering' and re.search(r'(?<!\w)(?:AT|dianji|REL|SWAP)(?!\w)', text, re.ASCII):
-                notes.append(loc + '确认工程缩写已定义，清除私有工程名')
+            if (profile == 'engineering' and not in_refs and not in_appendix
+                    and not INTERNAL.search(text)
+                    and CODE_TOKEN.search(re.sub(r'https?://\S+', '', text))):
+                notes.append(loc + '确认下划线工程代号或变量名已定义，清除私有工程名')
             if contest:
                 if IDENTITY.search(re.sub(r'[\s\u200b\ufeff]+', '', text)):
                     errors.append(loc + '发现实名或队伍字段')
@@ -109,8 +115,12 @@ def audit(doc, contest=False, profile='general', tasks=None, *, counts=None):
                     elif not text.endswith(('。','！','？','.','!','?')):
                         notes.append(loc + '疑似图题上方没有嵌入图片')
                     continue
-                if kind == '表' and (p.getnext() is None or p.getnext().tag != qn('w:tbl')):
-                    continue
+                if kind == '表':
+                    if p.getnext() is None or p.getnext().tag != qn('w:tbl'):
+                        continue
+                    caption_body = text[label.end() - 1:].strip()
+                    if any(unicodedata.category(ch).startswith('P') for ch in caption_body):
+                        notes.append(loc + '核对表题正文是否含标点符号')
                 prefix, seq, _ = re.split(r'(\d+)$', number)
                 key = (kind, prefix)
                 if int(seq) != numbers.get(key, 0) + 1:

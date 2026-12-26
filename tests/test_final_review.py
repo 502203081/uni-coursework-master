@@ -84,10 +84,19 @@ class FinalReview(unittest.TestCase):
 
     def test_internal_codes(self):
         doc = sample()
-        doc.add_paragraph('采用AT工程。')
-        doc.add_paragraph('切换到SWAP状态。')
-        doc.add_paragraph('MATLAB 与 ATmega。')
+        doc.add_paragraph('系统切换到STATE_IDLE状态。')
+        doc.add_paragraph('主循环调用pid_step完成控制。')
+        doc.add_paragraph('模块通过 AT 指令连接，采用 MATLAB 与 ATmega。')
         self.assertEqual(len(audit(doc, profile='engineering')[1]), 2)
+
+    def test_table_caption_punctuation(self):
+        doc = sample()
+        doc.add_paragraph('表3.1 误差分析（实测）')
+        table = doc.add_table(rows=2, cols=2)
+        table.cell(0, 0).text, table.cell(0, 1).text = '工况', '结果'
+        table.cell(1, 0).text, table.cell(1, 1).text = '空载', '正常'
+        _, notes = audit(doc, profile='engineering')
+        self.assertTrue(any('表题' in item for item in notes), notes)
 
     def test_fixed_template(self):
         original = sample([['第1题', ''], ['教师签名', '']])
@@ -112,6 +121,22 @@ class FinalReview(unittest.TestCase):
         self.assertEqual(len(notes), 1)
         self.assertIn('3.5 ms', notes[0])
         self.assertIn('0.035 s', notes[0])
+        deg = sample()
+        deg.add_paragraph('实测稳态最大绝对误差为 0.4 °C。')
+        deg.add_paragraph('实测稳态最大绝对误差为 0.8 ℃。')
+        self.assertEqual(len(audit(deg, profile='engineering')[1]), 1)
+
+    def test_counts_chinese_headings(self):
+        doc = sample()
+        doc.add_paragraph('摘要')
+        doc.add_paragraph('概述。')
+        style = doc.styles.add_style('标题 1', 1)
+        doc.add_paragraph('一、研究问题', style=style)
+        doc.add_paragraph('甲乙丙。')
+        counts = word_counts(doc)
+        self.assertEqual(counts['groups']['abstract'], 3)
+        self.assertEqual(counts['groups']['body'], 4)
+        self.assertEqual([c['characters'] for c in counts['chapters']], [4])
 
     def test_counts(self):
         doc = sample([['数据'], ['35']])

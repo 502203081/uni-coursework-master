@@ -8,15 +8,50 @@ from docx.oxml.ns import qn
 FIELDS = r'(?:学校|学院|院校|姓名|学号|队名|队伍?代码|参赛队号|指导教师|指导老师|作者)'
 FIELD = re.compile(FIELDS + r'[:：]?')
 IDENTITY = re.compile(FIELDS + r'[:：](?![_＿—-]+$).+|(?:学号|队伍代码)\d{4,}')
-CITATION = re.compile(r'[\[［]\s*(\d{1,6}(?:\s*[,，、;；–—−-]\s*\d{1,6})*)\s*[\]］]')
+CITATION = re.compile(r'[\[［]\s*([1-9]\d{0,5}(?:\s*[,，、;；–—−-]\s*[1-9]\d{0,5})*)\s*[\]］]')
+INTERVAL_PREFIX = re.compile(r'(?:区间|范围(?:为|是|在)?|取值(?:为|是|在|范围(?:为|是)?)?|[∈=＝])\s*$')
 ORDINAL = r'[一二三四五六七八九十百〇零两\d]+'
 QUESTION = re.compile(rf'^(?:第\s*{ORDINAL}\s*题|{ORDINAL}\s*[、.．]|[（(]\s*{ORDINAL}\s*[）)]|问题\s*{ORDINAL})')
 ANSWER_PREFIX = re.compile(r'^\s*(?:答(?:案)?|作答|回答)\s*[:：]\s*')
 
 
+def heading_level(p):
+    style = p.style
+    checked = set()
+    while style is not None and getattr(style, 'style_id', None) not in checked:
+        checked.add(style.style_id)
+        name = style.name or ''
+        match = re.fullmatch(r'(?:Heading\s*|标题\s*)([1-9])', name, flags=re.I)
+        if match:
+            return int(match[1])
+        mapped = {'报告章标题': 1, '报告摘要附录': 1, '报告一级节': 2, '报告二级节': 3}.get(name)
+        if mapped:
+            return mapped
+        p_pr = style.element.find(qn('w:pPr')) if style.element is not None else None
+        lvl = p_pr.find(qn('w:outlineLvl')) if p_pr is not None else None
+        if lvl is not None and lvl.get(qn('w:val'), '').isdigit():
+            val = int(lvl.get(qn('w:val')))
+            if 0 <= val <= 8:
+                return val + 1
+        style = getattr(style, 'base_style', None)
+    p_pr = p._p.find(qn('w:pPr'))
+    lvl = p_pr.find(qn('w:outlineLvl')) if p_pr is not None else None
+    if lvl is not None and lvl.get(qn('w:val'), '').isdigit():
+        val = int(lvl.get(qn('w:val')))
+        if 0 <= val <= 8:
+            return val + 1
+    return None
+
+
+def citation_matches(text):
+    for match in CITATION.finditer(text):
+        if not INTERVAL_PREFIX.search(text[:match.start()]):
+            yield match
+
+
 def citation_numbers(text):
     """展开常规组合引文；反向或超长区间交给人工核对。"""
-    for match in CITATION.finditer(text):
+    for match in citation_matches(text):
         for item in re.split(r'[,，、;；]', match[1]):
             nums = [int(n) for n in re.findall(r'\d+', item)]
             if len(nums) == 1:
@@ -167,7 +202,7 @@ def workbook(doc, tasks, errors, notes, counts=None):
         elif count < minimum or (maximum is not None and count > maximum):
             limit = f'{minimum}–{maximum} 字' if maximum is not None else f'至少 {minimum} 字'
             errors.append(f'{label}：答案 {count} 字，要求 {limit}')
-        if (CITATION.search(text)
+        if (any(True for _ in citation_matches(text))
                 or any(re.match(r'^(?:参考文献|参考资料)\s*(?:[：:]|$)', paragraph.text.strip())
                        for paragraph in cell.paragraphs)
                 or any(True for _ in cell._tc.iter(qn('w:footnoteReference'), qn('w:endnoteReference')))):

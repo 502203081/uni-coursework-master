@@ -14,15 +14,24 @@ from docx.oxml.ns import qn
 from lxml import etree
 
 from validate_docx import check, fake_figure
-from course_checks import add_options
+from course_checks import add_options, heading_level
 
 
-def heading_level(p):
-    name = p.style.name if p.style else ''
-    m = re.fullmatch(r'Heading ([1-9])', name, flags=re.I)
-    if m:
-        return int(m[1])
-    return {'报告章标题': 1, '报告一级节': 2, '报告二级节': 3}.get(name)
+def plain_paragraph(p):
+    goback = {
+        c.get(qn('w:id')) for c in p.findall(qn('w:bookmarkStart'))
+        if c.get(qn('w:name')) == '_GoBack' and c.get(qn('w:id')) is not None
+    }
+    for c in p:
+        if c.tag in (qn('w:pPr'), qn('w:r'), qn('w:proofErr')):
+            continue
+        if c.tag in (qn('w:bookmarkStart'), qn('w:bookmarkEnd')) and c.get(qn('w:id')) in goback:
+            continue
+        return False
+    return all(
+        c.tag in (qn('w:rPr'), qn('w:t'), qn('w:lastRenderedPageBreak'))
+        for r in p.findall(qn('w:r')) for c in r
+    )
 
 
 def scope(doc, heading):
@@ -61,8 +70,7 @@ def plan(doc, edits):
         if len(hits) != 1 or hits[0][1].find(old) != hits[0][1].rfind(old):
             raise ValueError(f'第{i}项原文不唯一或不存在，请指定标题或扩大原文范围')
         p, text = hits[0]
-        if (any(c.tag not in (qn('w:pPr'), qn('w:r')) for c in p)
-                or any(c.tag not in (qn('w:rPr'), qn('w:t')) for r in p.findall(qn('w:r')) for c in r)):
+        if not plain_paragraph(p):
             raise ValueError(f'第{i}项目标段含字段、公式、书签等复杂对象，请在 Word 中处理')
         if fake_figure(text.replace(old, new)):
             raise ValueError('不能用文字箭头冒充插图')

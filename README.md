@@ -60,6 +60,8 @@ git clone https://github.com/502203081/uni-coursework-master.git ~/.agents/skill
 python -X utf8 scripts/check_env.py word
 # 仅在检查提示依赖缺失时安装
 python -m pip install "python-docx>=1.2,<2"
+# 或一次装齐绘图、拼图和预览的全部依赖
+python -m pip install -r requirements.txt
 python scripts/render_docx.py examples/report-input.md demo.docx --mode course
 ```
 
@@ -118,10 +120,11 @@ python scripts/patch_docx.py original.docx edits.json revised.docx
 | [评分与课件对齐](references/rubric-and-lecture.md) / [交稿清单](references/review-checklist.md) | 拆解评分表、模拟批改与交付前自查 |
 | [文风对齐](references/style-calibration.md) / [指标对账](references/rubric-and-lecture.md#指标对账) | 从个人定稿提取写法，复核跨章节数据一致性 |
 | [排版规范](references/formatting-spec.md) / [Word 实现](references/docx-rendering.md) | 字体、图表与公式规范，以及脚本输入协议 |
-| [对照评测](examples/evaluation.md) | 可复用的测试题、验收点与模板检查 |
+| [对照评测](examples/evaluation.md) / [评测记录](examples/evaluation-results.md) | 可复用的测试题、验收点与模板检查，以及每轮得分记录 |
 
 ## 说明
 
-- 原 `engineering-report-writer` 的工科报告功能已整合到本仓库中。
+- 原 `engineering-report-writer` 的工科报告功能已整合到本仓库中。本机若仍装有旧技能，请删除或停用，避免两个技能同时响应工科与电赛请求。
 - `examples/` 下的素材仅供试跑脚本，个人课件、原始数据和报告样稿请单独存放。
-- 维护者可运行 `python -m unittest discover -s tests -v` 执行导出与校验测试（样稿会在临时目录中生成）。
+- 维护者可运行 `python -m unittest discover -s tests -v` 执行导出、校验与图形预览测试（样稿会在临时目录中生成）；推送后 GitHub Actions 会在 Linux 与 Windows 上自动运行同一套测试。
+- 修改规则后用[对照评测](examples/evaluation.md)复测，把得分和漏项记入[评测记录](examples/evaluation-results.md)。
